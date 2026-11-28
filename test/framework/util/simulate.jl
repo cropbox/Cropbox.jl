@@ -287,6 +287,8 @@ import Random
         n = 10
         r = simulate(SSimulateLayoutConfigs, L, C, stop=n)
         @test length(r) == length(L)
+        @test simulate(SSimulateLayoutConfigs, L, C[1:1]; stop = n) ==
+              simulate(SSimulateLayoutConfigs, L; config = first(C), stop = n)
         o = r[3]
         @test o[o.time .== n*u"hr", :i] == [n, n]
         @test o[o.time .== n*u"hr", :a] == [p1*(n-1), p2*(n-1)]
@@ -306,6 +308,28 @@ import Random
         @test r[r.time .== n*u"hr", :b] == p .* n
         @test_throws ArgumentError "configs and parameters cannot be used together" simulate(
             SSimulateConfigs; configs = C, parameters = SSimulateConfigs => :a => p)
+
+        C = @config !(SSimulateConfigs => :a => 1:3)
+        calls = zeros(Int, length(C))
+        snap(s) = begin
+            i = Int(s.a')
+            calls[i] += 1
+            i == 2 && return true
+            try
+                throw(ArgumentError("missing sample $i"))
+            catch
+                i == 3 && error("weather input failed")
+                rethrow()
+            end
+        end
+        msg = """
+            simulation failed
+              configs[1]: ArgumentError: missing sample 1
+              configs[3]: weather input failed
+                caused by: ArgumentError: missing sample 3"""
+        @test_throws ErrorException(msg) simulate(SSimulateConfigs; configs = C, snap, verbose = false)
+        @test calls == [1, 1, 1]
+        @test_throws ArgumentError("missing sample 1") simulate(SSimulateConfigs; configs = C[1:1], snap, verbose = false)
     end
 
     @testset "config and configs" begin

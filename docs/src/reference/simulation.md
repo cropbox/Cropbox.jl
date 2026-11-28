@@ -116,6 +116,11 @@ to shared state. By default all scenarios start at the same seed. For distinct,
 repeatable replicates, use a different seed per run, such as
 `[simulate(Model; seed = i, stop = 10u"d") for i in 1:4]`.
 
+With a single entry, `configs = [c]` runs like `config = c` and propagates
+the original model error. With several entries, each run is attempted once.
+If any fail, `simulate` raises one error listing their `configs[i]` indices
+and causes in input order, without dumping configurations or returning partial results.
+
 ## Output layout
 
 A simple call supplies one layout through keywords:
