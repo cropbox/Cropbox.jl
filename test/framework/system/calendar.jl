@@ -95,8 +95,8 @@ import Dates
         s = clock(step = 500u"ms")
         update!(s)
         @test s.time' == t0 + Dates.Millisecond(500)
-        @test_throws ArgumentError clock(step = (1//2)u"ms")
-        @test_throws ArgumentError clock(init = (1//2)u"ms")
+        @test_throws InexactError clock(step = (1//2)u"ms")
+        @test_throws InexactError clock(init = (1//2)u"ms")
 
         s = clock(step = -1u"hr")
         update!(s)
