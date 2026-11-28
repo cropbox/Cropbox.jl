@@ -301,16 +301,31 @@ simulate(S::Type{<:System}, layout::Vector; config=(), configs=[], parameters=()
         simulate(S, L, c; options, seed, kwargs...)
     end
 end
+
 simulate(S::Type{<:System}, layout::Vector, configs::Vector; verbose=true, kwargs...) = begin
     n = length(configs)
-    R = Vector(undef, n)
+    if n == 1
+        return simulate(S, layout; config = only(configs), verbose, kwargs...)
+    end
+
+    R = Vector{Vector{DataFrame}}(undef, n)
+    E = Vector{Union{Nothing,String}}(nothing, n)
     dt = verbose ? 1 : Inf
     p = Progress(n; dt, barglyphs)
     Threads.@threads for i in 1:n
-        R[i] = simulate(S, layout; config=configs[i], verbose=false, kwargs...)
+        try
+            R[i] = simulate(S, layout; config = configs[i], verbose = false, kwargs...)
+        catch e
+            e isa InterruptException && rethrow()
+            stack = current_exceptions(; backtrace = false)
+            causes = (sprint(showerror, cause.exception) for cause in Iterators.reverse(stack))
+            E[i] = "  configs[$i]: " * join(causes, "\n    caused by: ")
+        end
         ProgressMeter.next!(p)
     end
     ProgressMeter.finish!(p)
+    filter!(!isnothing, E)
+    isempty(E) || error("simulation failed\n", join(E, '\n'))
     [vcat(r...) for r in eachrow(hcat(R...))]
 end
 simulate(f::Function, S::Type{<:System}, args...; kwargs...) = simulate(S, args...; snatch=f, kwargs...)
