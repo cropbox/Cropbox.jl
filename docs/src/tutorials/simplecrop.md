@@ -72,8 +72,6 @@ phenology and canopy development are advancing together.
 visualize(result, :DATE, [:N, :LAI];
     kind = :line,
     names = ["Leaf number", "Leaf area index"],
-    colors = [:blue, :red],
-    xlab = "Date",
 )
 ```
 

@@ -116,13 +116,12 @@ nothing # hide
 
 ## Read the responses and accumulated amounts
 
-The clamped temperature `Ta` cannot fall below zero. The dashed line marks the
-threshold separating the chilling and forcing responses.
+The two temperature curves coincide above zero. On colder days, `Ta` stays
+at zero. The horizontal threshold separates the chilling and forcing responses.
 
 ```@example chillingforcing
 visualize(cf, :date, [:T, :Ta, :Tc];
     kind = :line,
-    linestyle = [:solid, :dot, :dash],
     names = ["Temperature", "Clamped temperature", "Threshold"],
     ylab = "Temperature",
 )

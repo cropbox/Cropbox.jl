@@ -47,8 +47,6 @@ Plot three columns of the saved result against `DAP` (days after planting):
 ```julia
 visualize(result, :DAP, [:leaf_mass, :bulb_mass, :total_mass];
     kind = :line,
-    names = ["Leaf", "Bulb", "Total"],
-    colors = [:green, :magenta, :blue],
     xlab = "Days after planting",
     ylab = "Dry mass per plant",
 )

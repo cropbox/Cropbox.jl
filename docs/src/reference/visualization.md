@@ -9,7 +9,9 @@ or `visualize(S; kind = :flow)` for [the computation order within one update](@r
 Choose a call by its inputs and the comparison you want to draw. The table
 below links to examples in the same order. Each main example has a Makie figure
 followed by an expandable UnicodePlots example and its actual terminal output.
-The terminal output is text, not a screenshot.
+You do not normally need a `backend` argument: the same call selects a figure
+in a notebook and text in a plain Julia terminal. The terminal panels here
+show actual text output, not screenshots.
 On a narrow screen, scroll the terminal output horizontally; its fixed-width
 layout is preserved.
 
@@ -116,7 +118,7 @@ visualize(x, y; kind = :line, xlab = "Input", ylab = "Response", legend = false)
 
 ```@example visref
 visualize(x, y;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     kind = :line, xlab = "Input", ylab = "Response", legend = false)
 ans[] # hide
 ```
@@ -136,8 +138,7 @@ water = DataFrame(
     date = collect(Date(2026, 4, 1):Day(1):Date(2026, 4, 15)),
     storage = [45, 40, 34, 28, 50, 44, 38, 33, 27, 22, 48, 42, 37, 31, 26]u"mm")
 
-visualize(water, :date, :storage;
-    kind = :scatterline, xlab = "Date", ylab = "Soil water", legend = false)
+visualize(water, :date, :storage; kind = :scatterline)
 ```
 
 ```@raw html
@@ -146,8 +147,8 @@ visualize(water, :date, :storage;
 
 ```@example visref
 visualize(water, :date, :storage;
-    backend = :UnicodePlots,
-    kind = :scatterline, xlab = "Date", ylab = "Soil water", legend = false)
+    backend = :UnicodePlots, # hide
+    kind = :scatterline)
 ans[] # hide
 ```
 
@@ -182,7 +183,7 @@ visualize(series, :hour, [:observed, :smooth];
 
 ```@example visref
 visualize(series, :hour, [:observed, :smooth];
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     kind = :line,
     names = ["observation", "reference"],
     legend = "Series",
@@ -215,7 +216,7 @@ visualize(grouped, :time, :mass; group = :rate, kind = :line)
 
 ```@example visref
 visualize(grouped, :time, :mass;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     group = :rate, kind = :line)
 ans[] # hide
 ```
@@ -248,13 +249,7 @@ This form calls `simulate` with `x` and `y` as output variables, then renders
 the result. The usual simulation meanings of `base`, `stop`, and `snap` apply.
 
 ```@example visref
-visualize(Growth, :time, :mass;
-    config = Growth => :rate => 1,
-    stop = 12u"hr",
-    kind = :line,
-    ylab = "Mass",
-    legend = false,
-)
+visualize(Growth, :time, :mass; stop = 12u"hr", kind = :line)
 ```
 
 ```@raw html
@@ -263,12 +258,9 @@ visualize(Growth, :time, :mass;
 
 ```@example visref
 visualize(Growth, :time, :mass;
-    backend = :UnicodePlots,
-    config = Growth => :rate => 1,
+    backend = :UnicodePlots, # hide
     stop = 12u"hr",
     kind = :line,
-    ylab = "Mass",
-    legend = false,
 )
 ans[] # hide
 ```
@@ -303,7 +295,7 @@ visualize(Partition, :time, [:leaf_mass, :bulb_mass, :mass];
 
 ```@example visref
 visualize(Partition, :time, [:leaf_mass, :bulb_mass, :mass];
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     stop = 12u"hr",
     kind = :line,
     names = ["leaf", "bulb", "total"],
@@ -337,7 +329,7 @@ visualize(Response, :input, :response;
 
 ```@example visref
 visualize(Response, :input, :response;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     xstep = Response => :input => 0:0.25:4,
     group = Response => :slope => [0.5, 1.0, 1.5],
     kind = :line,
@@ -363,8 +355,9 @@ desired time rows, and plot the resulting table.
 
 ### Compare systems
 
-Pass a vector of system types to compare compatible outputs. `configs`,
-`names`, and `colors` are parallel vectors and must match the systems in order.
+Pass a vector of system types to compare compatible outputs. The system names
+label the curves and the palette distinguishes them. If supplied, `configs`,
+`names`, and `colors` must match the systems in order.
 
 ```@example visref
 @system FastGrowth(Growth) begin
@@ -372,9 +365,6 @@ Pass a vector of system types to compare compatible outputs. `configs`,
 end
 
 visualize([Growth, FastGrowth], :time, :mass;
-    configs = [(), ()],
-    names = ["baseline", "fast"],
-    colors = [:steelblue, :darkorange],
     stop = 12u"hr",
     kind = :line,
 )
@@ -386,10 +376,7 @@ visualize([Growth, FastGrowth], :time, :mass;
 
 ```@example visref
 visualize([Growth, FastGrowth], :time, :mass;
-    backend = :UnicodePlots,
-    configs = [(), ()],
-    names = ["baseline", "fast"],
-    colors = [:blue, :yellow],
+    backend = :UnicodePlots, # hide
     stop = 12u"hr",
     kind = :line,
 )
@@ -413,19 +400,15 @@ starting with `visualize` is usually easier to read.
 
 ```@example visref
 p = visualize(Growth, :time, :mass;
-    config = Growth => :rate => 1,
     stop = 12u"hr",
     kind = :line,
     names = ["baseline"],
-    legend = "Model",
-    colors = [:steelblue],
 )
 
 visualize!(p, FastGrowth, :time, :mass;
     stop = 12u"hr",
     kind = :line,
     names = ["fast"],
-    colors = [:darkorange],
 )
 ```
 
@@ -435,21 +418,17 @@ visualize!(p, FastGrowth, :time, :mass;
 
 ```@example visref
 q = visualize(Growth, :time, :mass;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     xlim = (0, 12), ylim = (0, 4),
-    config = Growth => :rate => 1,
     stop = 12u"hr",
     kind = :line,
     names = ["baseline"],
-    legend = "Model",
-    colors = [:blue],
 )
 
 visualize!(q, FastGrowth, :time, :mass;
     stop = 12u"hr",
     kind = :line,
     names = ["fast"],
-    colors = [:yellow],
 )
 ans[] # hide
 ```
@@ -507,7 +486,7 @@ visualize(observations,
     Growth,
     :hour => :time,
     :measured => :mass;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     config = Growth => :rate => 1,
     stop = 12u"hr",
     name = "observation",
@@ -549,7 +528,7 @@ visualize(observations,
 visualize(observations,
     Growth,
     :measured => :mass;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     index = :hour => "context.clock.time",
     config = Growth => :rate => 1,
     stop = 12u"hr",
@@ -582,7 +561,9 @@ visualize(observations, estimates, :measured => :mass; index = :hour => :time)
 ```
 
 ```@example savedcomparison
-visualize(observations, estimates, :measured => :mass; index = :hour => :time, backend = :UnicodePlots)
+visualize(observations, estimates, :measured => :mass;
+    backend = :UnicodePlots, # hide
+    index = :hour => :time)
 ans[] # hide
 ```
 
@@ -628,9 +609,7 @@ observed = DataFrame(year = 2020:2022, doy = [20., 22., 24.]u"d")
 predicted = DataFrame(
     year = repeat(2020:2022, 2), model = repeat(["early", "late"], inner = 3),
     doy = [19., NaN, 23., 21., 23., 25.]u"d")
-visualize(observed, predicted, :doy;
-    backend = :Makie,
-    index = :year, group = :model)
+visualize(observed, predicted, :doy; index = :year, group = :model)
 ```
 
 ```@raw html
@@ -639,7 +618,7 @@ visualize(observed, predicted, :doy;
 
 ```@example groupedcomparison
 visualize(observed, predicted, :doy;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     index = :year, group = :model)
 ans[] # hide
 ```
@@ -686,7 +665,7 @@ visualize(observations, models, :measured => :mass;
 
 ```@example visref
 visualize(observations, models, :measured => :mass;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     index = :hour => "context.clock.time",
     names = ["slow", "fast"],
     stop = 12u"hr",
@@ -720,11 +699,6 @@ in the Leaf Gas Exchange tutorial.
 visualize(Response, :input, :slope, :response;
     xstep = Response => :input => 0:0.25:4,
     ystep = Response => :slope => 0.25:0.25:2,
-    kind = :heatmap,
-    xlab = "Input",
-    ylab = "Slope",
-    zlab = "Response",
-    aspect = 1.4,
 )
 ```
 
@@ -734,14 +708,9 @@ visualize(Response, :input, :slope, :response;
 
 ```@example visref
 visualize(Response, :input, :slope, :response;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     xstep = Response => :input => 0:0.25:4,
     ystep = Response => :slope => 0.25:0.25:2,
-    kind = :heatmap,
-    xlab = "Input",
-    ylab = "Slope",
-    zlab = "Response",
-    aspect = 1.4,
 )
 ans[] # hide
 ```
@@ -756,16 +725,11 @@ The same factorial result can be rendered as contours:
 
 ```@example visref
 visualize(Response, :input, :slope, :response;
-    backend = :Makie,
     xstep = Response => :input => 0:0.25:4,
     ystep = Response => :slope => 0.25:0.25:2,
     kind = :contour,
     zgap = 0.5,
     zlabgap = 1,
-    xlab = "Input",
-    ylab = "Slope",
-    zlab = "Response",
-    aspect = 1.4,
 )
 ```
 
@@ -775,14 +739,10 @@ visualize(Response, :input, :slope, :response;
 
 ```@example visref
 visualize(Response, :input, :slope, :response;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     xstep = Response => :input => 0:0.25:4,
     ystep = Response => :slope => 0.25:0.25:2,
     kind = :contour,
-    xlab = "Input",
-    ylab = "Slope",
-    zlab = "Response",
-    aspect = 1.4,
 )
 ans[] # hide
 ```
@@ -816,7 +776,7 @@ visualize(view(grid, :, :), :x, :y, :z; zlab = "Response")
 
 ```@example visref
 visualize(view(grid, :, :), :x, :y, :z;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     zlab = "Response")
 ans[] # hide
 ```
@@ -898,7 +858,7 @@ visualize(stage, :day, :state;
 
 ```@example visref
 visualize(stage, :day, :state;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     kind = :step, ycat = [:dormant, :swelling, :budburst],
     xlab = "Time", ylab = "Stage", legend = false)
 ans[] # hide
@@ -925,7 +885,7 @@ visualize([1, 3]u"g";
 
 ```@example visref
 visualize([1, 3]u"g";
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     kind = :hline, xlim = (0, 12), ylim = (0, 4),
     xunit = u"hr", xlab = "Time", ylab = "Mass", legend = false)
 ans[] # hide
@@ -947,7 +907,7 @@ visualize([3, 6, 9]u"hr";
 
 ```@example visref
 visualize([3, 6, 9]u"hr";
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     kind = :vline, xlim = (0, 12), ylim = (0, 4),
     yunit = u"g", xlab = "Time", ylab = "Mass", legend = false)
 ans[] # hide
@@ -961,7 +921,6 @@ ans[] # hide
 
 ```@example visref
 p = visualize(series, :hour, :observed;
-    kind = :scatter,
     name = "observation",
     xlab = "Time",
     ylab = "Mass",
@@ -973,7 +932,6 @@ visualize!(p, series, :hour, :smooth;
 visualize!(p, 3000u"mg";
     kind = :hline,
     name = "threshold",
-    color = :lightgray,
 )
 ```
 
@@ -983,9 +941,8 @@ visualize!(p, 3000u"mg";
 
 ```@example visref
 q = visualize(series, :hour, :observed;
-    backend = :UnicodePlots,
+    backend = :UnicodePlots, # hide
     xlim = (0, 12), ylim = (0, 4),
-    kind = :scatter,
     name = "observation",
     xlab = "Time",
     ylab = "Mass",
@@ -997,7 +954,6 @@ visualize!(q, series, :hour, :smooth;
 visualize!(q, 3000u"mg";
     kind = :hline,
     name = "threshold",
-    color = :dark_gray,
 )
 ans[] # hide
 ```
@@ -1029,7 +985,7 @@ just like zoned table columns.
 ```@example datelines
 using Cropbox, Dates
 dates = collect(Date(2026, 1, 1):Day(1):Date(2026, 1, 3))
-p = visualize(dates, [1, 3, 2]; backend = :Makie, kind = :line, name = "Model")
+p = visualize(dates, [1, 3, 2]; kind = :line, name = "Model")
 visualize!(p, [Date(2026, 1, 2)]; kind = :vline, name = "Sampling date")
 ```
 
@@ -1038,7 +994,9 @@ visualize!(p, [Date(2026, 1, 2)]; kind = :vline, name = "Sampling date")
 ```
 
 ```@example datelines
-q = visualize(dates, [1, 3, 2]; backend = :UnicodePlots, kind = :line, name = "Model")
+q = visualize(dates, [1, 3, 2];
+    backend = :UnicodePlots, # hide
+    kind = :line, name = "Model")
 visualize!(q, [Date(2026, 1, 2)]; kind = :vline, name = "Sampling date")
 ans[] # hide
 ```
@@ -1101,10 +1059,10 @@ Use `backend = :Makie` for graphical output, contour labels, and inside
 legends. Use `:UnicodePlots` for fast
 terminal diagnostics.
 
-The paired examples use each backend's default palette or its supported color
-names. Makie names such as `:steelblue` and `:lightgray` are not terminal color
-names; the terminal examples use `:blue` and `:dark_gray` instead. Prefer the
-default palette when sharing a plotting call between backends.
+Both backends choose a color for each series. You only need `color` or
+`colors` to give color a specific meaning, for example to keep a threshold
+neutral or a treatment consistent across figures. Custom color names must be
+supported by the backend; the default palette is portable.
 
 ### Makie backend
 
@@ -1176,8 +1134,8 @@ Graphical output defaults to SVG in notebooks, documentation, and `manipulate`.
 Lines and text stay sharp when the page is zoomed; narrow pages shrink the
 figure to fit.
 
-To save a graphical result, use `Cropbox.writeimage`. Display and export formats
-are independent:
+To save a graphical result, use `Cropbox.writeimage`. The example selects
+Makie explicitly so it also works if you run it in a plain terminal:
 
 ```@example visref
 p = visualize(series, :hour, :observed; backend = :Makie, kind = :line)
@@ -1206,7 +1164,7 @@ running the plotting cell:
 
 ```@example visref
 Cropbox.CairoMakie.activate!(type = "png")
-visualize(series, :hour, :observed; backend = :Makie, kind = :line)
+visualize(series, :hour, :observed; kind = :line)
 ```
 
 ```@setup visref
@@ -1249,9 +1207,7 @@ result rather than connecting across it.
 ```@example finiteplots
 using Cropbox, DataFrames
 events = DataFrame(year = 2020:2026, doy = [95., 88., 101., NaN, 92., 85., 98.]u"d")
-visualize(events, :year, :doy;
-    backend = :Makie,
-    kind = :scatterline, legend = false)
+visualize(events, :year, :doy; kind = :scatterline)
 ```
 
 ```@raw html
@@ -1260,8 +1216,8 @@ visualize(events, :year, :doy;
 
 ```@example finiteplots
 visualize(events, :year, :doy;
-    backend = :UnicodePlots,
-    kind = :scatterline, legend = false)
+    backend = :UnicodePlots, # hide
+    kind = :scatterline)
 ans[] # hide
 ```
 
