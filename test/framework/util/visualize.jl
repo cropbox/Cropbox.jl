@@ -248,14 +248,18 @@ end
             a => 0.05 ~ preserve(parameter)
 
             x(a, x) => a * x ~ accumulate(init = 1)
+            y(x)    => 2x    ~ track
         end
         group = VisualizeGrowth => :a => [0.05, 0.1, 0.2]
         df = simulate(VisualizeGrowth; configs = @config(!group), stop = 20, verbose = false)
         df.site = fill("A", nrow(df))
-        df.y = 2df.x
         before = copy(df)
         @testset "$backend" for backend in (:Makie, :UnicodePlots)
-            p = visualize(VisualizeGrowth, :time, :x; group, stop = 20, kind = :line, backend)
+            curves(y; kw...) = visualize(VisualizeGrowth, :time, y; group, stop = 20, kind = :line, backend, kw...)
+            p = curves(:x)
+            s = curves([:x])
+            @test s.opt[:Ys] == p.opt[:Ys]
+            @test s.opt[:names] == p.opt[:names]
             q = visualize(df, :time, :x; group = :a, kind = :line, backend)
             @test p.opt[:Ys] == q.opt[:Ys]
             @test plotbounds(p) == plotbounds(q)
@@ -269,6 +273,39 @@ end
             r = visualize(df, :time, [:x, :y]; group = "a", colors = [:red, :blue, :red, :blue, :red, :blue], backend)
             @test length(r.opt[:Ys]) == 6
             @test r.opt[:names] == ["0.05: x", "0.05: y", "0.1: x", "0.1: y", "0.2: x", "0.2: y"]
+            s = curves([:x, :y]; panels = false)
+            @test s.opt[:Ys] == r.opt[:Ys]
+            @test s.opt[:names] == r.opt[:names]
+            @test_throws ArgumentError curves([:x, :y]; colors = [:red, :blue])
+            grid = curves([:x, :y])
+            a, b = grid.opt[:panels]
+            @test a.opt[:Ys] == p.opt[:Ys] && b.opt[:Ys] == r.opt[:Ys][2:2:end]
+            @test a.opt[:names] == b.opt[:names] == p.opt[:names]
+            @test a.opt[:colors] == b.opt[:colors]
+            @test plotbounds(a) == plotbounds(b)
+            @test last(plotbounds(a))[2] >= maximum(df.y)
+            @test_throws ArgumentError visualize!(grid, [0, 1], [1, 2])
+            s = visualize(VisualizeGrowth, :time, [:a, :x]; xstep = group, group = :a, stop = 20, backend)
+            @test s.opt[:panels][2].opt[:Ys] == p.opt[:Ys]
+            s = visualize(df, :time, [:x, :y]; group = :a, panels = true, xlim = (2, 12), ylim = (0, 30), backend)
+            @test all(q -> plotbounds(q) == ((2, 12), (0, 30)), s.opt[:panels])
+            mass = DataFrame(t = [2001, 2003], run = ["A", "A"], g = [0.01, 0.02]u"g", mg = [10, 20]u"mg", h = [0, 1]u"hr")
+            u, v = visualize(mass, :t, [:g, :mg]; group = :run, panels = true, backend).opt[:panels]
+            @test only(u.opt[:Ys]) ≈ only(v.opt[:Ys]) ≈ [0.01, 0.02]
+            @test first(plotbounds(v)) == (2001, 2003)
+            @test last(plotbounds(u))[2] < 0.1
+            @test_throws ArgumentError visualize(mass, :t, [:g, :h]; group = :run, panels = true, backend)
+            if backend == :Makie
+                @test count(b -> b isa Cropbox.Makie.Legend, grid[].content) == 1
+                @test a[] === b[] === grid[]
+                Cropbox.Makie.xlims!(a.opt[:axis], 2, 4)
+                @test first(plotbounds(b)) == (2, 4)
+            else
+                text(w) = sprint(show, MIME"text/plain"(), grid; context = :displaysize => (30, w))
+                @test length(split(text(48), '\n')) > length(split(text(100), '\n'))
+                @test maximum(textwidth, split(text(48), '\n')) <= 48
+                @test count("0.05", text(100)) == 1
+            end
             _, ylim = plotbounds(r)
             @test ylim[1] <= minimum(df.x) <= maximum(df.y) <= ylim[2]
             r = visualize(reverse(df), :time, :x; group = :a, ylim = (0, 10), backend)
@@ -311,6 +348,15 @@ end
             rate => 1 ~ preserve(parameter, u"g/hr")
             a(rate) ~ accumulate(u"g")
             b(a) => 2a ~ track(u"g")
+        end
+        @testset "rate labels ($backend)" for backend in (:Makie, :UnicodePlots)
+            group = :VisualizeComparison => :rate => [500.0, 1000.0]u"mg/hr"
+            curves(y; kw...) = visualize(VisualizeComparison, :time, y; group, stop = 2, backend, kw...)
+            p = curves(:a)
+            @test p.opt[:legend] == "rate ($(u"g/hr"))"
+            @test p.opt[:names] == ["0.5", "1.0"]
+            @test all(q -> q.opt[:names] == ["0.5", "1.0"], curves([:a, :b]).opt[:panels])
+            @test all(isempty, curves(:a; legend = false).opt[:names])
         end
         est = simulate(VisualizeComparison; target = [:a, :b], stop = 3, verbose = false)
         @test only(simulate(VisualizeComparison; index = :time, target = :a, verbose = false).time) == -1u"hr"

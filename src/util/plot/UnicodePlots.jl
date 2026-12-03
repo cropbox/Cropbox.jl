@@ -2,10 +2,58 @@ import UnicodePlots
 
 detectbackend(::Plot{<:UnicodePlots.Plot}) = :UnicodePlots
 
+struct TerminalPanels{P}
+    plots::P
+    title::String
+end
+detectbackend(::Plot{<:TerminalPanels}) = :UnicodePlots
+panelgrid(draw, ::Val{:UnicodePlots}, ys, title) = begin
+    ps = [draw(j, true) for j in eachindex(ys)]
+    Plot(TerminalPanels(ps, string(something(title, ""))); panels = ps)
+end
+
+Base.show(io::IO, ::MIME"text/plain", g::TerminalPanels) = show(io, g)
+Base.show(io::IO, m::MIME"text/plain", p::Plot{<:TerminalPanels}) = show(io, m, p[])
+Base.show(io::IO, g::TerminalPanels) = begin
+    o = first(g.plots).opt
+    width = displaysize(io)[2]
+    isempty(g.title) || println(io, g.title)
+    cells = [split(chomp(sprint(show, p[]; context = io)), '\n') for p in g.plots]
+    columns(s) = textwidth(Base.ANSIIterator(s))
+    w = maximum(lines -> maximum(columns, lines), cells)
+    nc = clamp((width + 2) ÷ (w + 2), 1, panelcols(length(cells)))
+    for row in Iterators.partition(cells, nc), i in 1:maximum(length, row)
+        for (j, lines) in enumerate(row)
+            s = get(lines, i, "")
+            print(io, s)
+            j < length(row) && print(io, " " ^ (w + 2 - columns(s)))
+        end
+        println(io)
+    end
+    axes = join(("$k: $(strip(v))" for (k, v) in (("x", o[:xlab]), ("y", o[:ylab])) if !isempty(v)), "   ")
+    print(io, axes)
+    if any(!isempty, o[:names])
+        isempty(axes) || println(io)
+        print(io, o[:legend])
+        col = textwidth(o[:legend])
+        for (name, color) in zip(o[:names], o[:colors])
+            isempty(name) && continue
+            n = textwidth(name) + 2
+            if col > 0 && col + n + 2 > width
+                println(io)
+                col = 0
+            end
+            col > 0 && print(io, "  ")
+            UnicodePlots.print_color(io, color, "━ ", name)
+            col += (col > 0 ? 2 : 0) + n
+        end
+    end
+end
+
 plotvalue(v::Dates.TimeType) = Dates.value(v)
 plotvalue(v) = v
 
-plot2!(::Val{:UnicodePlots}, p::Union{Plot,Nothing}, X, Ys; kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect, width=40, height=15) = begin
+plot2!(::Val{:UnicodePlots}, p::Union{Plot,Nothing}, X, Ys; kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect, _panel, width = isnothing(_panel) ? 40 : 25, height = isnothing(_panel) ? 15 : 10) = begin
     isnothing(xlim) && (xlim = findlim(X))
     isnothing(ylim) && (ylim = findlim(vcat(Ys...)))
     canvas = if get(ENV, "CI", nothing) == "true"
@@ -74,8 +122,8 @@ plot2!(::Val{:UnicodePlots}, p::Union{Plot,Nothing}, X, Ys; kind, linestyle, tit
     if isnothing(p)
         a = Float64[]
         !isnothing(aspect) && (width = round(Int, aspect * 2height))
-        obj = UnicodePlots.Plot(a, a; canvas, title, xlabel=xlab, ylabel=ylab, xlim=xlimval, ylim, width, height)
-        UnicodePlots.label!(obj, :r, legend)
+        obj = UnicodePlots.Plot(a, a; canvas, title, xlabel = isnothing(_panel) ? xlab : "", ylabel = isnothing(_panel) ? ylab : "", xlim = xlimval, ylim, width, height)
+        isnothing(_panel) && UnicodePlots.label!(obj, :r, legend)
         annotate_x_axis!(obj)
         annotate_y_axis!(obj)
         p = Plot(obj; Xs=[], Ys=[], kinds=[], colors=[], names=[], title, xlab, ylab, legend, legendpos, xlim, ylim, ycat, xunit, yunit, aspect, width, height)
@@ -85,7 +133,7 @@ plot2!(::Val{:UnicodePlots}, p::Union{Plot,Nothing}, X, Ys; kind, linestyle, tit
         #HACK: UnicodePlots can't handle missing
         Y = coalesce.(Y, NaN)
         color = colors[i]
-        plot!(p.obj, x, Y; name, color)
+        plot!(p.obj, x, Y; name = isnothing(_panel) ? name : "", color)
         kind == :scatterline && UnicodePlots.scatterplot!(p.obj, x, Y; color, marker = :circle)
         #TODO: remember colors
         update!(p; Xs=[X], Ys=[Y], kinds=[kind], colors=[color], names=[name])

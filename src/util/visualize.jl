@@ -4,6 +4,8 @@ include("visualize/flow.jl")
     visualize(<arguments>; <keyword arguments>)
 
 Visualize existing arrays or a DataFrame, or run the necessary simulations and visualize their output.
+Multiple grouped model outputs share axes and a legend in a panel grid; use
+`panels = false` to overlay them, or `panels = true` to split grouped table data.
 With only a system type, `visualize(S; kind = :dependency)` instead returns a
 static structural graph; use `kind = :hierarchy` for system composition.
 Use `kind = :flow` for a static, row-by-row view of one generated update.
@@ -128,57 +130,57 @@ See also: [`visualize`](@ref)
 """
 visualize!(a...; kw...) = plot!(a...; kw...)
 
+isconfiggroup(g) = g isa Union{Config,Pair,Tuple,AbstractDict,Nothing}
+isconfiggroup(g::Vector) = all(isconfiggroup, g)
+
 visualize(S::Type{<:System}, x, y; kw...) = visualize!(nothing, S, x, y; kw...)
 visualize!(p, S::Type{<:System}, x, y;
     config=(), group=(), xstep=(),
     base=nothing,
     stop=nothing, snap=nothing,
-    ylab=nothing, legend=nothing, names=nothing, colors=nothing, plotopts...
+    ylab=nothing, legend=nothing, names=nothing, colors=nothing, panels=nothing, plotopts...
 ) = begin
-    G = configure(group)
+    ys = y isa Vector ? y : [y]
+    m = length(ys)
+    s(c) = simulate(S; base, target = [x, ys], configs = @config(c + !xstep), stop, snap, verbose = false)
+    # Column selectors on vector outputs group the simulated rows.
+    cols = y isa Vector && !isconfiggroup(group) ? group : nothing
+    G = isnothing(cols) ? configure(group) : ()
+    grouped = !isnothing(cols) || !isempty(G)
+    panels = m > 1 && something(panels, grouped && isnothing(p))
+    if y isa Vector && isempty(G)
+        return plot!(p, s(config), x, ys; group = cols, ylab, legend, names, colors, panels, plotopts...)
+    end
     C = @config config + !G
     n = length(C)
 
     legend!(k, S) = begin
-        isnothing(legend) && (legend = string(k))
-        #TODO: support custom unit for legend?
-        u = vartype(S, k) |> unittype
-        legend = label(legend, u)
+        u = unittype(vartype(S, k))
+        legend === false || (legend = label(something(legend, k), u))
+        u
     end
 
     #HACK: support indirect referencing of label by variable name
     names = if names isa Symbol
         k = names
         legend!(k, S)
-        repeat([k], n)
+        k
     elseif !isnothing(names)
         names
     elseif isempty(G)
         [""]
     elseif G isa Vector
         # temporary numeric labels
-        string.(1:n)
+        groupnames(string.(1:n), ys, panels)
     else
         K, V = only(G)
         k, v = only(V)
         T = K == Symbol(0) ? S : typefor(K, scopeof(S))
-        legend!(k, T)
-        string.(v)
+        u = legend!(k, T)
+        groupnames([string(deunitfy(x, u)) for x in v], ys, panels)
     end
-    checklengths(n; names, colors)
-    isnothing(colors) && (colors = repeat([nothing], n))
-    isnothing(ylab) && (ylab = y)
-
-    s(c) = simulate(S; base, target=[x, y], configs=@config(c + !xstep), stop, snap, verbose=false)
-    data = (s(c) for c in C)
-    if isnothing(p) && plotbackend(p, get(plotopts, :backend, nothing)) == :UnicodePlots
-        data = collect(data)
-    end
-    limits = groupplotlimits(p, data, x, [y]; plotopts...)
-    for (i, r) in enumerate(data)
-        p = plot!(p, r, x, y; ylab, legend, name = names[i], color = colors[i], plotopts..., limits...)
-    end
-    p
+    isnothing(ylab) && (ylab = m == 1 ? only(ys) : "")
+    plotgroups!(p, (s(c) for c in C), x, ys; ylab, names, colors, legend, panels, plotopts...)
 end
 
 visualize(SS::Vector, x, y; kw...) = visualize!(nothing, SS, x, y; kw...)
@@ -194,17 +196,6 @@ visualize!(p, SS::Vector, x, y; configs=[], names=nothing, colors=nothing, kw...
         p = visualize!(p, S, x, y; config, name, color, kw...)
     end
     p
-end
-
-visualize(S::Type{<:System}, x, y::Vector; kw...) = visualize!(nothing, S, x, y; kw...)
-visualize!(p, S::Type{<:System}, x, y::Vector;
-    config=(), xstep=(),
-    base=nothing,
-    stop=nothing, snap=nothing,
-    plotopts...
-) = begin
-    r = simulate(S; base, target=[x, y], configs=@config(config + !xstep), stop, snap, verbose=false)
-    plot!(p, r, x, y; plotopts...)
 end
 
 visualize(df::DataFrame, S::Type{<:System}, x, y; kw...) = visualize!(nothing, df, S, x, y; kw...)

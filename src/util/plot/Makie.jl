@@ -80,10 +80,13 @@ end
 
 figure(X; title, xlab, ylab, aspect) = Makie.with_theme(theme_classic()) do
     f = Makie.Figure()
+    f, plotaxis(f[1, 1], X; title, xlab, ylab, aspect)
+end
+
+plotaxis(pos, X; title, xlab, ylab, aspect, ticks = 8) = begin
     aspect = isnothing(aspect) ? nothing : Makie.AxisAspect(aspect)
-    xticks = Base.nonmissingtype(eltype(X)) <: Real ? Makie.WilkinsonTicks(8; k_min = 4) : Makie.automatic
-    ax = Makie.Axis(f[1, 1]; title, xlabel = xlab, ylabel = ylab, aspect, xticks)
-    f, ax
+    xticks = Base.nonmissingtype(eltype(X)) <: Real ? Makie.WilkinsonTicks(ticks; k_min = min(4, ticks - 2)) : Makie.automatic
+    Makie.Axis(pos; title, xlabel = xlab, ylabel = ylab, aspect, xticks)
 end
 
 # Gadfly places a key's left edge and vertical centre relative to the panel.
@@ -91,7 +94,7 @@ keybox(ax, pos) = Makie.lift(ax.scene.viewport) do r
     Makie.Rect2f(r.origin .+ (pos[1] * r.widths[1], -pos[2] * r.widths[2]), r.widths)
 end
 
-legend!(p) = begin
+legend!(p, slot = p.obj[1, 2]) = begin
     old = getplotopt(p, :key)
     isnothing(old) || Makie.delete!(old)
     entries = p.opt[:entries]
@@ -99,7 +102,7 @@ legend!(p) = begin
     title = isempty(p.opt[:legend]) ? nothing : p.opt[:legend]
     pos = p.opt[:legendpos]
     p.opt[:key] = if isnothing(pos)
-        Makie.Legend(p.obj[1, 2], entries, p.opt[:labels], title)
+        Makie.Legend(slot, entries, p.opt[:labels], title)
     elseif pos isa Symbol
         Makie.axislegend(p.opt[:axis], entries, p.opt[:labels], title; position = pos)
     else
@@ -109,13 +112,43 @@ legend!(p) = begin
     end
 end
 
+panelgrid(draw, ::Val{:Makie}, ys, title) = Makie.with_theme(theme_classic()) do
+    nc = panelcols(length(ys))
+    nr = cld(length(ys), nc)
+    f = Makie.Figure(size = (max(560, 110 + 220nc), 65 + 190nr))
+    ps = map(eachindex(ys)) do j
+        r, c = fldmod1(j, nc)
+        p = draw(j, (f, f[r, c]))
+        ax = p.opt[:axis]
+        ax.xticklabelsvisible = j + nc > length(ys)
+        ax.yticklabelsvisible = c == 1
+        p
+    end
+    Makie.linkaxes!((p.opt[:axis] for p in ps)...)
+    o = first(ps).opt
+    for i in 1:nc-1
+        Makie.colgap!(f.layout, i, first(o[:xlim]) isa Dates.TimeType ? 48 : 28)
+    end
+    isnothing(title) || Makie.Label(f[0, 1:nc], string(title); tellwidth = false)
+    isempty(o[:xlab]) || Makie.Label(f[nr + 1, 1:nc], strip(o[:xlab]); tellwidth = false)
+    isempty(o[:ylab]) || Makie.Label(f[1:nr, 0], strip(o[:ylab]); rotation = π / 2, tellheight = false)
+    legend!(first(ps), f[1:nr, nc + 1])
+    Plot(f; panels = ps)
+end
+
 plot2!(::Val{:Makie}, p::Union{Plot,Nothing}, X, Ys;
-    kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect,
+    kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect, _panel,
 ) = begin
     kind in (:line, :scatter, :scatterline, :step, :hline, :vline) ||
         throw(ArgumentError("unrecognized plot kind = $kind"))
     if isnothing(p)
-        obj, axis = figure(kind == :hline ? xlim : X; title, xlab, ylab, aspect)
+        xx = kind == :hline ? xlim : X
+        obj, axis = if isnothing(_panel)
+            figure(xx; title, xlab, ylab, aspect)
+        else
+            f, pos = _panel
+            f, plotaxis(pos, xx; title, xlab = "", ylab = "", aspect, ticks = 5)
+        end
         p = Plot(obj;
             axis, Xs = [], Ys = [], kinds = [], colors = [], names = [], entries = [], labels = [],
             title, xlab, ylab, legend, legendpos,
@@ -178,7 +211,7 @@ plot2!(::Val{:Makie}, p::Union{Plot,Nothing}, X, Ys;
     isnothing(xlim) || Makie.xlims!(ax, xlim...)
     isnothing(ylim) || Makie.ylims!(ax, ylim...)
     Makie.reset_limits!(ax)
-    any(!isempty, names) && legend!(p)
+    isnothing(_panel) && any(!isempty, names) && legend!(p)
     p
 end
 
