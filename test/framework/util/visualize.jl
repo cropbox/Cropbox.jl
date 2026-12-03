@@ -322,6 +322,15 @@ end
             a(rate) ~ accumulate(u"g")
             b(a) => 2a ~ track(u"g")
         end
+        @testset "rate labels ($backend)" for backend in (:Makie, :UnicodePlots)
+            group = :VisualizeComparison => :rate => [500.0, 1000.0]u"mg/hr"
+            curves(y; kw...) = visualize(VisualizeComparison, :time, y; group, stop = 2, backend, kw...)
+            p = curves(:a)
+            @test p.opt[:legend] == "rate ($(u"g/hr"))"
+            @test p.opt[:names] == ["0.5", "1.0"]
+            @test curves([:a, :b]).opt[:names] == ["0.5: a", "0.5: b", "1.0: a", "1.0: b"]
+            @test all(isempty, curves(:a; legend = false).opt[:names])
+        end
         est = simulate(VisualizeComparison; target = [:a, :b], stop = 3, verbose = false)
         @test only(simulate(VisualizeComparison; index = :time, target = :a, verbose = false).time) == -1u"hr"
         obs = est[[4, 2, 1], :]

@@ -151,10 +151,9 @@ visualize!(p, S::Type{<:System}, x, y;
     n = length(C)
 
     legend!(k, S) = begin
-        isnothing(legend) && (legend = string(k))
-        #TODO: support custom unit for legend?
-        u = vartype(S, k) |> unittype
-        legend = label(legend, u)
+        u = unittype(vartype(S, k))
+        legend === false || (legend = label(something(legend, k), u))
+        u
     end
 
     #HACK: support indirect referencing of label by variable name
@@ -173,8 +172,8 @@ visualize!(p, S::Type{<:System}, x, y;
         K, V = only(G)
         k, v = only(V)
         T = K == Symbol(0) ? S : typefor(K, scopeof(S))
-        legend!(k, T)
-        groupnames(string.(v), ys)
+        u = legend!(k, T)
+        groupnames([string(deunitfy(x, u)) for x in v], ys)
     end
     checklengths(n * m; names, colors)
     isnothing(colors) && (colors = fill(nothing, n * m))

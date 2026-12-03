@@ -317,9 +317,13 @@ ans[] # hide
 ```
 
 With a configuration `group`, `:mass` and `[:mass]` give the same series.
-For multiple outputs, each configuration contributes one series per output in
-the requested order. Custom `names` and `colors` follow that same order.
-Here two growth rates and two organs give four curves:
+For a single-parameter sweep, the default legend gives the unit once in its
+title. For one output, the entries are just the parameter values; for multiple
+outputs, each entry names the value and the output (e.g. `0.5: leaf_mass`).
+Here two rates and two organs give four curves, ordered by rate and then by
+the requested outputs.
+Custom `names` and `colors` follow that same order. To compare rates for one
+organ, pass `:leaf_mass` or `:bulb_mass` instead of `organs`.
 
 ```@example visref
 organs = [:leaf_mass, :bulb_mass]
