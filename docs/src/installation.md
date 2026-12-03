@@ -57,6 +57,12 @@ With no explicit tag, Docker uses the released `latest` image. The `main` tag
 follows current development and may change without notice; use a versioned tag
 or an image digest when an analysis must be exactly reproducible.
 
+The image's default Julia environment is already installed. If a notebook asks
+you to run `Pkg.instantiate()`, check `Base.active_project()`: IJulia can select
+a course or notebook folder's own `Project.toml`. Use `using Pkg; Pkg.instantiate()`
+to install that project, or `using Pkg; Pkg.activate()` to use the image's
+default environment instead.
+
 A hosted
 [Cropbox Binder session](https://mybinder.org/v2/gh/cropbox/cropbox-binder/main)
 is convenient for a short trial without installing Julia or Docker. Its startup

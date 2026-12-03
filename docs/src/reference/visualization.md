@@ -1331,7 +1331,9 @@ environment that runs Jupyter:
 python -m pip install jupyter-server-proxy
 ```
 
-Restart the Jupyter server after installation. Cropbox's Docker image includes
+Restart the **Jupyter server**, not just the Julia kernel, after installation.
+Run `jupyter server extension list` in that same environment and check that
+`jupyter_server_proxy` is enabled. Cropbox's Docker image includes
 this dependency. No WebIO extension, separate Bonito import, or widget macro
 is needed: execute the `manipulate(...)` cell to display the controls and plot.
 A live Julia kernel is required for recalculation; saved notebook or HTML
@@ -1340,8 +1342,10 @@ output does not run the model on its own.
 Each IJulia output uses an isolated frame and connection so widgets in different
 notebooks do not share browser state. The `manipulate(...)` call is unchanged.
 
-The Docker image uses notebook-relative proxy URLs, so forwarding Jupyter to a
-different host port does not require a widget setup cell.
+Controls stay disabled until the browser connects to Julia. By default the
+connection uses the same address as the notebook, including its port and base
+path: both `localhost` and `127.0.0.1` work without a setup cell, as do
+forwarded ports. An explicitly configured Bonito proxy is still respected.
 
 With the default configuration, Bonito starts at port `9384` and tries subsequent
 ports if it is already in use. Separate notebook kernels
