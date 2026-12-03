@@ -284,11 +284,13 @@ visualize!(p, obs::DataFrame, S::Type{<:System}, y; config=(), configs=[], name=
 visualize(obs::DataFrame, maps::Vector{<:NamedTuple}, y; kw...) = visualize!(nothing, obs, maps, y; kw...)
 visualize!(p, obs::DataFrame, maps::Vector{<:NamedTuple}, y;
     index = nothing,
-    config=(), configs=[],
     base=nothing,
     stop=nothing, snap=nothing,
     names=nothing, plotopts...
 ) = begin
+    if haskey(plotopts, :config) || haskey(plotopts, :configs)
+        throw(ArgumentError("set config or configs in each model specification"))
+    end
     I = parseindex(index, obs) |> keys |> collect
     ye = parsetarget(y, obs) |> values |> only
 

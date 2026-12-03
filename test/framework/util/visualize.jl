@@ -348,11 +348,13 @@ end
             renamed = rename(obs, :time => :hour, :a => :measured)
             q = visualize(renamed, est, "measured" => "a"; index = "hour" => "time", backend)
             @test points(q) == points(p)
-            maps = [(; system = VisualizeComparison),
-                (; system = VisualizeComparison, config = VisualizeComparison => :rate => 2)]
+            cfg = VisualizeComparison => :rate => 2
+            maps = [(; system = VisualizeComparison), (; system = VisualizeComparison, config = cfg)]
             q = visualize(obs, maps, :a; index = :time => "context.clock.time", stop = 3, backend)
             @test points(q) == points(p)
             @test points(q, 2) == [(0.1, 0), (1.1, 2), (3.1, 6)]
+            @test_throws ArgumentError visualize(obs, maps, :a; config = cfg, stop = 3, backend)
+            @test_throws ArgumentError visualize(obs, maps, :a; configs = [cfg], stop = 3, backend)
 
             o = DataFrame(id = [1, 1, 2], time = [1, 1, 1]u"hr", a = [10, 10, 20])
             e = DataFrame(id = [2, 1, 3], time = [60, 60, 60]u"minute", a = [21, 11, 31])
