@@ -261,7 +261,9 @@ option(c::Config, S::Vector{Symbol}, K::Vector{Symbol}) = begin
     v = missing
     for (s, k) in Iterators.product(S, K)
         #HACK: support private parameter (i.e. :S => :_a for S._a)
-        k = uncanonicalname(k, Symbol(last(split(string(s), '.'))))
+        if startswith(string(k), "__")
+            k = uncanonicalname(k, Symbol(last(split(string(s), '.'))))
+        end
         v = option(c, s, k)
         !ismissing(v) && break
     end
