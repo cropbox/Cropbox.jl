@@ -248,14 +248,18 @@ end
             a => 0.05 ~ preserve(parameter)
 
             x(a, x) => a * x ~ accumulate(init = 1)
+            y(x)    => 2x    ~ track
         end
         group = VisualizeGrowth => :a => [0.05, 0.1, 0.2]
         df = simulate(VisualizeGrowth; configs = @config(!group), stop = 20, verbose = false)
         df.site = fill("A", nrow(df))
-        df.y = 2df.x
         before = copy(df)
         @testset "$backend" for backend in (:Makie, :UnicodePlots)
-            p = visualize(VisualizeGrowth, :time, :x; group, stop = 20, kind = :line, backend)
+            curves(y; kw...) = visualize(VisualizeGrowth, :time, y; group, stop = 20, kind = :line, backend, kw...)
+            p = curves(:x)
+            s = curves([:x])
+            @test s.opt[:Ys] == p.opt[:Ys]
+            @test s.opt[:names] == p.opt[:names]
             q = visualize(df, :time, :x; group = :a, kind = :line, backend)
             @test p.opt[:Ys] == q.opt[:Ys]
             @test plotbounds(p) == plotbounds(q)
@@ -269,6 +273,12 @@ end
             r = visualize(df, :time, [:x, :y]; group = "a", colors = [:red, :blue, :red, :blue, :red, :blue], backend)
             @test length(r.opt[:Ys]) == 6
             @test r.opt[:names] == ["0.05: x", "0.05: y", "0.1: x", "0.1: y", "0.2: x", "0.2: y"]
+            s = curves([:x, :y])
+            @test s.opt[:Ys] == r.opt[:Ys]
+            @test s.opt[:names] == r.opt[:names]
+            @test_throws ArgumentError curves([:x, :y]; colors = [:red, :blue])
+            s = visualize(VisualizeGrowth, :time, [:a, :x]; xstep = group, group = :a, stop = 20, backend)
+            @test s.opt[:Ys][2:2:end] == p.opt[:Ys]
             _, ylim = plotbounds(r)
             @test ylim[1] <= minimum(df.x) <= maximum(df.y) <= ylim[2]
             r = visualize(reverse(df), :time, :x; group = :a, ylim = (0, 10), backend)

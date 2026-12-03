@@ -128,6 +128,9 @@ See also: [`visualize`](@ref)
 """
 visualize!(a...; kw...) = plot!(a...; kw...)
 
+isconfiggroup(g) = g isa Union{Config,Pair,Tuple,AbstractDict,Nothing}
+isconfiggroup(g::Vector) = all(isconfiggroup, g)
+
 visualize(S::Type{<:System}, x, y; kw...) = visualize!(nothing, S, x, y; kw...)
 visualize!(p, S::Type{<:System}, x, y;
     config=(), group=(), xstep=(),
@@ -135,7 +138,15 @@ visualize!(p, S::Type{<:System}, x, y;
     stop=nothing, snap=nothing,
     ylab=nothing, legend=nothing, names=nothing, colors=nothing, plotopts...
 ) = begin
-    G = configure(group)
+    ys = y isa Vector ? y : [y]
+    m = length(ys)
+    s(c) = simulate(S; base, target = [x, ys], configs = @config(c + !xstep), stop, snap, verbose = false)
+    # Column selectors on vector outputs group the simulated rows.
+    cols = y isa Vector && !isconfiggroup(group) ? group : nothing
+    G = isnothing(cols) ? configure(group) : ()
+    if y isa Vector && isempty(G)
+        return plot!(p, s(config), x, ys; group = cols, ylab, legend, names, colors, plotopts...)
+    end
     C = @config config + !G
     n = length(C)
 
@@ -150,33 +161,37 @@ visualize!(p, S::Type{<:System}, x, y;
     names = if names isa Symbol
         k = names
         legend!(k, S)
-        repeat([k], n)
+        fill(k, n * m)
     elseif !isnothing(names)
         names
     elseif isempty(G)
         [""]
     elseif G isa Vector
         # temporary numeric labels
-        string.(1:n)
+        groupnames(string.(1:n), ys)
     else
         K, V = only(G)
         k, v = only(V)
         T = K == Symbol(0) ? S : typefor(K, scopeof(S))
         legend!(k, T)
-        string.(v)
+        groupnames(string.(v), ys)
     end
-    checklengths(n; names, colors)
-    isnothing(colors) && (colors = repeat([nothing], n))
-    isnothing(ylab) && (ylab = y)
+    checklengths(n * m; names, colors)
+    isnothing(colors) && (colors = fill(nothing, n * m))
+    isnothing(ylab) && (ylab = m == 1 ? only(ys) : "")
 
-    s(c) = simulate(S; base, target=[x, y], configs=@config(c + !xstep), stop, snap, verbose=false)
     data = (s(c) for c in C)
     if isnothing(p) && plotbackend(p, get(plotopts, :backend, nothing)) == :UnicodePlots
         data = collect(data)
     end
-    limits = groupplotlimits(p, data, x, [y]; plotopts...)
+    limits = groupplotlimits(p, data, x, ys; plotopts...)
     for (i, r) in enumerate(data)
-        p = plot!(p, r, x, y; ylab, legend, name = names[i], color = colors[i], plotopts..., limits...)
+        if m == 1
+            p = plot!(p, r, x, only(ys); ylab, legend, name = names[i], color = colors[i], plotopts..., limits...)
+        else
+            ii = (i - 1) * m + 1:i * m
+            p = plot!(p, r, x, ys; ylab, legend, names = names[ii], colors = colors[ii], plotopts..., limits...)
+        end
     end
     p
 end
@@ -194,17 +209,6 @@ visualize!(p, SS::Vector, x, y; configs=[], names=nothing, colors=nothing, kw...
         p = visualize!(p, S, x, y; config, name, color, kw...)
     end
     p
-end
-
-visualize(S::Type{<:System}, x, y::Vector; kw...) = visualize!(nothing, S, x, y; kw...)
-visualize!(p, S::Type{<:System}, x, y::Vector;
-    config=(), xstep=(),
-    base=nothing,
-    stop=nothing, snap=nothing,
-    plotopts...
-) = begin
-    r = simulate(S; base, target=[x, y], configs=@config(config + !xstep), stop, snap, verbose=false)
-    plot!(p, r, x, y; plotopts...)
 end
 
 visualize(df::DataFrame, S::Type{<:System}, x, y; kw...) = visualize!(nothing, df, S, x, y; kw...)

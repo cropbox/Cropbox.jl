@@ -113,12 +113,13 @@ label(l, u) = begin
     hasunit(u) ? "$l ($u)" : "$l"
 end
 
+groupnames(labels, ys) = [length(ys) == 1 ? l : "$l: $y" for l in labels for y in ys]
+
 preparegroups(df, ys; group, names = nothing, legend = nothing) = begin
     groups = DataFrames.groupby(df, group; sort = false)
     isempty(groups) && throw(ArgumentError("no groups to visualize"))
-    n = length(ys)
     labels = [join((v isa AbstractString ? v : repr(deunitfy(v), context = :compact => true) for v in Tuple(k)), ", ") for k in keys(groups)]
-    isnothing(names) && (names = [n == 1 ? l : "$l: $y" for l in labels for y in ys])
+    isnothing(names) && (names = groupnames(labels, ys))
     isnothing(legend) && (legend = join([label(k, extractunit(df, k)) for k in DataFrames.groupcols(groups)], ", "))
     groups, names, legend
 end

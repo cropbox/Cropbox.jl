@@ -316,6 +316,33 @@ ans[] # hide
 </details>
 ```
 
+With a configuration `group`, `:mass` and `[:mass]` give the same series.
+For multiple outputs, each configuration contributes one series per output in
+the requested order. Custom `names` and `colors` follow that same order.
+Here two growth rates and two organs give four curves:
+
+```@example visref
+organs = [:leaf_mass, :bulb_mass]
+rates = Partition => :rate => [0.5, 1.0]
+visualize(Partition, :time, organs;
+    group = rates, stop = 8u"hr", kind = :line, ylab = "Mass")
+```
+
+```@raw html
+<details class="terminal-example"><summary>UnicodePlots</summary>
+```
+
+```@example visref
+visualize(Partition, :time, organs;
+    backend = :UnicodePlots,
+    group = rates, stop = 8u"hr", kind = :line, ylab = "Mass")
+ans[] # hide
+```
+
+```@raw html
+</details>
+```
+
 ### Parameter response curves
 
 `xstep` varies the variable used on the x-axis. `group` makes one series for
