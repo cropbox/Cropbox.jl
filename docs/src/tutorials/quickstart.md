@@ -48,13 +48,7 @@ result = simulate(LogisticGrowth;
     target = :biomass,
 )
 
-visualize(result, :time, :biomass;
-    kind = :line,
-    xunit = u"d",
-    xlab = "Time",
-    ylab = "Biomass",
-    legend = false,
-)
+visualize(result, :time, :biomass; kind = :line, xunit = u"d")
 ```
 
 `simulate` returns a DataFrame; `visualize` reads its `time` and `biomass`
@@ -77,7 +71,6 @@ visualize(LogisticGrowth, :time, :biomass;
     stop = 400u"d",
     kind = :line,
     xunit = u"d",
-    xlab = "Time",
 )
 ```
 
