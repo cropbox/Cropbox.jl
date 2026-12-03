@@ -350,11 +350,14 @@ end
             @test points(q) == points(p)
             cfg = VisualizeComparison => :rate => 2
             maps = [(; system = VisualizeComparison), (; system = VisualizeComparison, config = cfg)]
-            q = visualize(obs, maps, :a; index = :time => "context.clock.time", stop = 3, backend)
+            q = visualize(obs, maps, :a; index = :time => "context.clock.time",
+                config = (), configs = [], stop = 3, backend)
             @test points(q) == points(p)
             @test points(q, 2) == [(0.1, 0), (1.1, 2), (3.1, 6)]
-            @test_throws ArgumentError visualize(obs, maps, :a; config = cfg, stop = 3, backend)
-            @test_throws ArgumentError visualize(obs, maps, :a; configs = [cfg], stop = 3, backend)
+            for opts in ((; config = cfg), (; configs = [cfg]))
+                @test_throws ArgumentError "config or configs cannot be used outside a model specification" visualize(
+                    obs, maps, :a; stop = 3, backend, opts...)
+            end
 
             o = DataFrame(id = [1, 1, 2], time = [1, 1, 1]u"hr", a = [10, 10, 20])
             e = DataFrame(id = [2, 1, 3], time = [60, 60, 60]u"minute", a = [21, 11, 31])
