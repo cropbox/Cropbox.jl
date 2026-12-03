@@ -662,8 +662,9 @@ are not drawn as points.
 
 ### Several model specifications
 
-For several model specifications of one target, pass named tuples with
-`system`, `config`, or `configs` fields:
+To compare several models on one target, put `system` and any nonempty
+`config` or `configs` in each model's named tuple. As in `simulate`, `config`
+can supply a common base for that model's `configs`:
 
 ```@example visref
 models = [
