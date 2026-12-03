@@ -226,8 +226,9 @@ ans[] # hide
 
 For example, `group = [:site, :treatment]` groups by both columns. With several
 `y` columns, each group contains one series per column, in the supplied order.
-Custom `names` and `colors` need one entry per resulting series. DataFrame views
-are also supported; the input table is not modified.
+Custom `names` and `colors` need one entry per resulting series. Use
+`panels = true` to give each output its own panel and one legend entry per group.
+DataFrame views are also supported; the input table is not modified.
 
 If `simulate` uses an explicit `target`, include the grouping columns in that
 selection, for example `target = [:rate, :mass]` before using `group = :rate`.
@@ -317,13 +318,12 @@ ans[] # hide
 ```
 
 With a configuration `group`, `:mass` and `[:mass]` give the same series.
-For a single-parameter sweep, the default legend gives the unit once in its
-title. For one output, the entries are just the parameter values; for multiple
-outputs, each entry names the value and the output (e.g. `0.5: leaf_mass`).
-Here two rates and two organs give four curves, ordered by rate and then by
-the requested outputs.
-Custom `names` and `colors` follow that same order. To compare rates for one
-organ, pass `:leaf_mass` or `:bulb_mass` instead of `organs`.
+A new plot with several grouped outputs gives each output its own panel.
+Here each color identifies the same rate in both organs, and the unit appears
+once in the shared legend. Both axes use the full range across all panels:
+the smaller bulb mass can be compared directly with the leaf mass. The
+outputs must have compatible units. Unless `yunit` is set, the first output
+sets the display unit. `xlim` and `ylim` apply to every panel.
 
 ```@example visref
 organs = [:leaf_mass, :bulb_mass]
@@ -346,6 +346,15 @@ ans[] # hide
 ```@raw html
 </details>
 ```
+
+Makie draws one figure with linked axes. Two or three outputs sit side by side;
+larger sets wrap into a grid. UnicodePlots uses the same scales and legend,
+but fits as many panels on a line as the terminal allows. Custom `names` and
+`colors` take one entry per group, not per panel.
+
+Use `panels = false` to overlay the outputs on one axis. In an overlay,
+`names` and `colors` follow group order, then output order. Use this layout
+to append layers with `visualize!`; a panel grid is drawn as a complete figure.
 
 ### Parameter response curves
 

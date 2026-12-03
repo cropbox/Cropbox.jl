@@ -4,6 +4,8 @@ include("visualize/flow.jl")
     visualize(<arguments>; <keyword arguments>)
 
 Visualize existing arrays or a DataFrame, or run the necessary simulations and visualize their output.
+Multiple grouped model outputs share axes and a legend in a panel grid; use
+`panels = false` to overlay them, or `panels = true` to split grouped table data.
 With only a system type, `visualize(S; kind = :dependency)` instead returns a
 static structural graph; use `kind = :hierarchy` for system composition.
 Use `kind = :flow` for a static, row-by-row view of one generated update.
@@ -136,7 +138,7 @@ visualize!(p, S::Type{<:System}, x, y;
     config=(), group=(), xstep=(),
     base=nothing,
     stop=nothing, snap=nothing,
-    ylab=nothing, legend=nothing, names=nothing, colors=nothing, plotopts...
+    ylab=nothing, legend=nothing, names=nothing, colors=nothing, panels=nothing, plotopts...
 ) = begin
     ys = y isa Vector ? y : [y]
     m = length(ys)
@@ -144,8 +146,10 @@ visualize!(p, S::Type{<:System}, x, y;
     # Column selectors on vector outputs group the simulated rows.
     cols = y isa Vector && !isconfiggroup(group) ? group : nothing
     G = isnothing(cols) ? configure(group) : ()
+    grouped = !isnothing(cols) || !isempty(G)
+    panels = m > 1 && something(panels, grouped && isnothing(p))
     if y isa Vector && isempty(G)
-        return plot!(p, s(config), x, ys; group = cols, ylab, legend, names, colors, plotopts...)
+        return plot!(p, s(config), x, ys; group = cols, ylab, legend, names, colors, panels, plotopts...)
     end
     C = @config config + !G
     n = length(C)
@@ -160,39 +164,23 @@ visualize!(p, S::Type{<:System}, x, y;
     names = if names isa Symbol
         k = names
         legend!(k, S)
-        fill(k, n * m)
+        k
     elseif !isnothing(names)
         names
     elseif isempty(G)
         [""]
     elseif G isa Vector
         # temporary numeric labels
-        groupnames(string.(1:n), ys)
+        groupnames(string.(1:n), ys, panels)
     else
         K, V = only(G)
         k, v = only(V)
         T = K == Symbol(0) ? S : typefor(K, scopeof(S))
         u = legend!(k, T)
-        groupnames([string(deunitfy(x, u)) for x in v], ys)
+        groupnames([string(deunitfy(x, u)) for x in v], ys, panels)
     end
-    checklengths(n * m; names, colors)
-    isnothing(colors) && (colors = fill(nothing, n * m))
     isnothing(ylab) && (ylab = m == 1 ? only(ys) : "")
-
-    data = (s(c) for c in C)
-    if isnothing(p) && plotbackend(p, get(plotopts, :backend, nothing)) == :UnicodePlots
-        data = collect(data)
-    end
-    limits = groupplotlimits(p, data, x, ys; plotopts...)
-    for (i, r) in enumerate(data)
-        if m == 1
-            p = plot!(p, r, x, only(ys); ylab, legend, name = names[i], color = colors[i], plotopts..., limits...)
-        else
-            ii = (i - 1) * m + 1:i * m
-            p = plot!(p, r, x, ys; ylab, legend, names = names[ii], colors = colors[ii], plotopts..., limits...)
-        end
-    end
-    p
+    plotgroups!(p, (s(c) for c in C), x, ys; ylab, names, colors, legend, panels, plotopts...)
 end
 
 visualize(SS::Vector, x, y; kw...) = visualize!(nothing, SS, x, y; kw...)
