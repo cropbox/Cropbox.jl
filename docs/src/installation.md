@@ -86,6 +86,10 @@ is not already available. If Jupyter is already installed, adding IJulia also
 registers a Julia kernel that can be selected from that interface. The Docker
 image in the preceding section already starts with this integration available.
 
+For local `manipulate()` widgets, install `jupyter-server-proxy` once in the
+Python environment that runs Jupyter (`python -m pip install jupyter-server-proxy`),
+then restart the Jupyter server. The Docker image already includes it.
+
 ## Start modeling
 
 Continue with the [Quick Start](@ref quick-start). These setup options are

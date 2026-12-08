@@ -30,10 +30,11 @@
         @test isempty(Cropbox.MANIPULATE_SESSIONS)
         @test isnothing(B.GLOBAL_SERVER[])
 
-        B.configure_server!(listen_port = 0)
+        B.configure_server!(listen_port = 9384)
         withenv("JUPYTERHUB_SERVICE_PREFIX" => "/course/", "BONITO_JUPYTER_REMOTE_HOST" => nothing) do
             server = Cropbox.notebookconnection(B.jupyterlab_proxy_url).server
             @test server.proxy_url == "/course/proxy/$(server.port)"
+            @test Cropbox.notebookconnection(B.jupyterlab_proxy_url).server === server
         end
         widget = Cropbox.ManipulateApp(manipulate(identity; parameters = ()))
         @test repr(widget) == "Cropbox interactive output"
@@ -60,7 +61,7 @@
         controls = Cropbox.notebookcontrols(session, B.DOM.input())
         markup() = repr(MIME"text/html"(), B.jsrender(session, controls))
         waiting = markup()
-        @test occursin("jupyter-server-proxy", waiting) && occursin(r"<fieldset\b[^>]*\bdisabled\b", waiting)
+        @test occursin("python -m pip install jupyter-server-proxy", waiting) && occursin(r"<fieldset\b[^>]*\bdisabled\b", waiting)
         session.on_open[] = true
         ready = markup()
         @test occursin(r"<small\b[^>]*\bhidden\b", ready) && !occursin(r"<fieldset\b[^>]*\bdisabled\b", ready)
