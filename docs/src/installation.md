@@ -86,9 +86,10 @@ is not already available. If Jupyter is already installed, adding IJulia also
 registers a Julia kernel that can be selected from that interface. The Docker
 image in the preceding section already starts with this integration available.
 
-For local `manipulate()` widgets, install `jupyter-server-proxy` once in the
-Python environment that runs Jupyter (`python -m pip install jupyter-server-proxy`),
-then restart the Jupyter server. The Docker image already includes it.
+In JupyterLab, `manipulate()` works with the standard widget manager
+(`jupyterlab_widgets`) **or** the Bonito HTML fallback (`jupyter-server-proxy`).
+Both are frontend/server packages, not Julia kernel dependencies. The Cropbox
+Docker image includes both; see [Interactive parameter controls](@ref) for setup.
 
 ## Start modeling
 

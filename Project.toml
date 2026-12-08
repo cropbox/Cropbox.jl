@@ -40,6 +40,12 @@ TypedTables = "9d95f2ec-7b3d-5a63-8d20-e2491e220bb9"
 UnicodePlots = "b8865327-cd53-5732-bb35-84acbb429228"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
+[weakdeps]
+IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
+
+[extensions]
+CropboxIJuliaExt = "IJulia"
+
 [compat]
 BlackBoxOptim = "0.6"
 Bonito = "5.3"
@@ -56,6 +62,7 @@ GlobalSensitivity = "2.12.9"
 Graphs = "1"
 Graphviz_jll = "15.1"
 HTTP = "2"
+IJulia = "1"
 Interpolations = "0.16"
 JSON = "1"
 MacroTools = "0.5"

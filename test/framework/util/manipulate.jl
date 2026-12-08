@@ -36,7 +36,7 @@
             @test server.proxy_url == "/course/proxy/$(server.port)"
             @test Cropbox.notebookconnection(B.jupyterlab_proxy_url).server === server
         end
-        widget = Cropbox.ManipulateApp(manipulate(identity; parameters = ()))
+        widget = Cropbox.ManipulateApp(s -> ([], nothing))
         @test repr(widget) == "Cropbox interactive output"
         @test showable(MIME"text/html"(), widget)
         for _ in 1:2

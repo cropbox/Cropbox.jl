@@ -1324,25 +1324,29 @@ manipulate(c -> c[:Growth][:rate];
 )
 ```
 
-JupyterLab 4 and Notebook 7 need `jupyter-server-proxy` installed in the Python
-environment that runs Jupyter:
+Run the cell with a live Julia kernel. With the ipywidgets 8 frontend,
+the controls use the notebook's existing kernel connection: no proxy, Python
+kernel, or WebIO initialization is needed. A bare JupyterLab installation does
+not always include the widget manager. If needed, install it in the Python
+environment **that runs JupyterLab**, then restart Jupyter:
 
 ```sh
-python -m pip install jupyter-server-proxy
+python -m pip install jupyterlab_widgets
 ```
 
-Restart the **Jupyter server**, not just the Julia kernel, after installation.
-Run `jupyter server extension list` in that same environment and check that
-`jupyter_server_proxy` is enabled. Cropbox's Docker image includes
-this dependency. No WebIO extension, separate Bonito import, or widget macro
-is needed: execute the `manipulate(...)` cell to display the controls and plot.
-A live Julia kernel is required for recalculation; saved notebook or HTML
-output does not run the model on its own.
+If the frontend has no widget renderer, it can display the Bonito HTML version
+instead. If that already works, there is nothing to install. This alternative
+uses `jupyter-server-proxy` in the Jupyter server environment. To check it, run
+`jupyter server extension list`; if it is missing, run
+`python -m pip install jupyter-server-proxy` there and restart the server.
+The Cropbox Docker image includes both alternatives. Neither can recompute a
+model in a saved notebook without a running kernel.
 
-Each IJulia output uses an isolated frame and connection so widgets in different
-notebooks do not share browser state. The `manipulate(...)` call is unchanged.
+If a frontend advertises widgets but cannot load them, you can explicitly
+display the Bonito alternative with `display(MIME"text/html"(), w)`, where
+`w` is the result of the original `manipulate(...)` call.
 
-Controls stay disabled until the browser connects to Julia. A persistent wait
+The Bonito controls stay disabled until the browser connects to Julia. A persistent wait
 does not by itself mean the proxy extension is missing. By default the
 connection uses the same address as the notebook, including its port and base
 path: both `localhost` and `127.0.0.1` work without a setup cell, as do
@@ -1376,7 +1380,7 @@ Cropbox environment should keep their original setup.
     Cropbox.reset_manipulate()
     ```
 
-    Then re-run the interactive output cells. This resets all Bonito widget
+    Then re-run the interactive output cells. This resets Cropbox widget
     sessions in the current Julia kernel, not the model definitions or other
     Julia variables. Existing calibration results remain available; there is no
     need to restart the kernel or run every cell again. Widget selections return

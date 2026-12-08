@@ -158,8 +158,8 @@ as in the [Quick Start](@ref quick-start). The
 
 ## Interactively explore parameters
 
-In JupyterLab or Notebook with `jupyter-server-proxy`, `manipulate` adds widgets
-that update a visualization as parameter values change.
+In a live notebook, `manipulate` adds widgets that update a visualization as
+parameter values change. See [Interactive parameter controls](@ref) for setup.
 
 ```julia
 manipulate(InspectDemo, :time, :mass;
