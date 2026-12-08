@@ -43,9 +43,13 @@ notebookconnection(proxy = Bonito.find_proxy_in_environment()) = begin
         base = get(ENV, "JUPYTERHUB_SERVICE_PREFIX") do
             notebookbase(Bonito.jupyter_running_servers(), get(ENV, "JPY_PARENT_PID", ""))
         end
-        # The Jupyter proxy connects over loopback; leave an existing listener in place.
+        # let the OS choose a free port for the default notebook listener
         previous = Bonito.GLOBAL_SERVER[]
-        server = Bonito.singleton_server(; listen_url = isnothing(previous) ? "127.0.0.1" : previous.url)
+        B = Bonito.SERVER_CONFIGURATION
+        port = B.listen_port[]
+        server = Bonito.singleton_server(;
+            listen_url = isnothing(previous) ? "127.0.0.1" : previous.url,
+            listen_port = isnothing(B.listen_url[]) && port == 9384 ? 0 : port)
         server.proxy_url = string(rstrip(base, '/'), "/proxy/", server.port)
         return Bonito.WebSocketConnection(server)
     end
@@ -53,7 +57,9 @@ notebookconnection(proxy = Bonito.find_proxy_in_environment()) = begin
 end
 
 notebookcontrols(session, controls) = begin
-    hint = DOM.small("Waiting for Julia. In JupyterLab or Notebook, check that jupyter-server-proxy is enabled in the server environment, restart Jupyter and rerun this cell.";
+    hint = DOM.small("Waiting for Julia. If this persists, check that the kernel is running. In the Jupyter server environment, run ",
+        DOM.code("jupyter server extension list"), " and check that jupyter_server_proxy is enabled. ",
+        "If it is not installed, run ", DOM.code("python -m pip install jupyter-server-proxy"), " there, restart the Jupyter server and rerun this cell.";
         role = "status", hidden = session.on_open)
     DOM.div(hint, DOM.fieldset(controls; disabled = map(!, session, session.on_open), style = "border:0;margin:0;padding:0;min-width:0"))
 end

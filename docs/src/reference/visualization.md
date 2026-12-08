@@ -1342,15 +1342,17 @@ output does not run the model on its own.
 Each IJulia output uses an isolated frame and connection so widgets in different
 notebooks do not share browser state. The `manipulate(...)` call is unchanged.
 
-Controls stay disabled until the browser connects to Julia. By default the
+Controls stay disabled until the browser connects to Julia. A persistent wait
+does not by itself mean the proxy extension is missing. By default the
 connection uses the same address as the notebook, including its port and base
 path: both `localhost` and `127.0.0.1` work without a setup cell, as do
 forwarded ports. An explicitly configured Bonito proxy is still respected.
 
-With the default configuration, Bonito starts at port `9384` and tries subsequent
-ports if it is already in use. Separate notebook kernels
-can therefore run widgets at the same time without selecting ports manually.
-Cropbox leaves existing Bonito servers and configured port and proxy settings unchanged.
+In the automatic Jupyter configuration, the OS assigns a free port when a kernel
+first needs a widget server. Later outputs in that kernel reuse the server.
+A running Bonito server, a nondefault port, or an explicit listener address or
+proxy still takes precedence. To request Bonito's usual port (`9384`) instead
+of an automatic one, also set its `listen_url`.
 
 When updating older workshop or course notebooks, remove this WebIO
 initialization cell:
