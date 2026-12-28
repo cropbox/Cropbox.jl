@@ -25,11 +25,44 @@ end
 
 const MANIPULATE_SESSIONS = WeakKeyDict{Bonito.Session,Nothing}()
 
+notebookbase(servers, pid) = begin
+    servers = something(servers, ())
+    i = findfirst(s -> string(get(s, "pid", nothing)) == pid, servers)
+    if isnothing(i)
+        bases = unique(s["base_url"] for s in servers)
+        length(bases) == 1 || throw(ArgumentError("Cannot identify this Jupyter server's base URL. Set Bonito.configure_server!(proxy_url = ...) for this kernel."))
+        only(bases)
+    else
+        servers[i]["base_url"]
+    end
+end
+
+notebookconnection(proxy = Bonito.find_proxy_in_environment()) = begin
+    if proxy === Bonito.jupyterlab_proxy_url && isempty(get(ENV, "BONITO_JUPYTER_REMOTE_HOST", ""))
+        # Keep the browser's origin, not the kernel's IP or the server's internal port.
+        base = get(ENV, "JUPYTERHUB_SERVICE_PREFIX") do
+            notebookbase(Bonito.jupyter_running_servers(), get(ENV, "JPY_PARENT_PID", ""))
+        end
+        # The Jupyter proxy connects over loopback; leave an existing listener in place.
+        previous = Bonito.GLOBAL_SERVER[]
+        server = Bonito.singleton_server(; listen_url = isnothing(previous) ? "127.0.0.1" : previous.url)
+        server.proxy_url = string(rstrip(base, '/'), "/proxy/", server.port)
+        return Bonito.WebSocketConnection(server)
+    end
+    Bonito.WebSocketConnection(Bonito.get_server(proxy))
+end
+
+notebookcontrols(session, controls) = begin
+    hint = DOM.small("Waiting for Julia. In JupyterLab or Notebook, check that jupyter-server-proxy is enabled in the server environment, restart Jupyter and rerun this cell.";
+        role = "status", hidden = session.on_open)
+    DOM.div(hint, DOM.fieldset(controls; disabled = map(!, session, session.on_open), style = "border:0;margin:0;padding:0;min-width:0"))
+end
+
 Base.show(io::IO, ::ManipulateApp) = print(io, "Cropbox interactive output")
 Base.showable(::MIME"text/html", ::ManipulateApp) = true
 Base.show(io::IO, mime::MIME"text/html", widget::ManipulateApp) = begin
     # Bonito shares DOM ids and a JS connection across outputs; isolate notebook kernels.
-    session = Bonito.Session(Bonito.WebSocketConnection(); asset_server = Bonito.NoServer(), title = widget.app.title)
+    session = Bonito.Session(notebookconnection(); asset_server = Bonito.NoServer(), title = widget.app.title)
     session.io_context[] = Bonito.get_io_context(io)
     MANIPULATE_SESSIONS[session] = nothing
     html = sprint(x -> Bonito.page_html(x, session, widget.app))
@@ -118,7 +151,9 @@ manipulate(f::Function; parameters, config = ()) = begin
                 f(configure(C, X, codify(X, :__manipulate__)))
             end
         end
-        dom = DOM.div(DOM.div(L...; style = MANIPULATE_STYLE), output)
+        controls = DOM.div(L...; style = MANIPULATE_STYLE)
+        notebook && !isempty(O) && (controls = notebookcontrols(session, controls))
+        dom = DOM.div(controls, output)
         # Iframes do not inherit the notebook's page styles.
         notebook && pushfirst!(Bonito.children(dom), DOM.style("body {margin:0;font:14px system-ui;color:#333;} img {max-width:100%;height:auto;}"))
         dom

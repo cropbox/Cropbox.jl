@@ -2,6 +2,10 @@
 
 @testset "manipulate" begin
     B = Cropbox.Bonito
+    servers = [Dict("pid" => 11, "base_url" => "/"), Dict("pid" => 22, "base_url" => "/course/")]
+    @test Cropbox.notebookbase(servers, "22") == "/course/"
+    @test_throws ArgumentError Cropbox.notebookbase(servers, "")
+    @test Cropbox.notebookbase(servers[1:1], "") == "/"
     serverconfig = B.SERVER_CONFIGURATION
     settings = map(x -> x[], serverconfig)
     page, subsession = B.CURRENT_SESSION[], B.FORCE_SUBSESSION_RENDERING[]
@@ -27,6 +31,10 @@
         @test isnothing(B.GLOBAL_SERVER[])
 
         B.configure_server!(listen_port = 0)
+        withenv("JUPYTERHUB_SERVICE_PREFIX" => "/course/", "BONITO_JUPYTER_REMOTE_HOST" => nothing) do
+            server = Cropbox.notebookconnection(B.jupyterlab_proxy_url).server
+            @test server.proxy_url == "/course/proxy/$(server.port)"
+        end
         widget = Cropbox.ManipulateApp(manipulate(identity; parameters = ()))
         @test repr(widget) == "Cropbox interactive output"
         @test showable(MIME"text/html"(), widget)
@@ -49,6 +57,14 @@
     end
     session = B.Session(B.NoConnection(); asset_server = B.NoServer())
     try
+        controls = Cropbox.notebookcontrols(session, B.DOM.input())
+        markup() = repr(MIME"text/html"(), B.jsrender(session, controls))
+        waiting = markup()
+        @test occursin("jupyter-server-proxy", waiting) && occursin(r"<fieldset\b[^>]*\bdisabled\b", waiting)
+        session.on_open[] = true
+        ready = markup()
+        @test occursin(r"<small\b[^>]*\bhidden\b", ready) && !occursin(r"<fieldset\b[^>]*\bdisabled\b", ready)
+
         w, o = Cropbox.manipulatewidget(session, (0:2)u"hr", 60u"minute", u"hr")
         @test w isa B.Slider
         @test o[] == 1

@@ -597,17 +597,25 @@ end
     end
 
     @testset "option" begin
+        c = Cropbox.configure((:A => :alias => 1, :B => :name => 2))
+        @test Cropbox.option(c, [:A, :B], [:name, :alias]) == 2
+        @test ismissing(Cropbox.option(c, [:A, :B], [:unknown]))
+
         @testset "private" begin
             @system SConfigOptionPrivate(Controller) begin
                 _a ~ preserve(parameter)
                 a ~ preserve(parameter)
+                soil__SConfigOptionPrivate__a ~ preserve(parameter)
                 b(_a) => 2a ~ track
                 c(a) => 3a ~ track
             end
-            c = :SConfigOptionPrivate => (_a = 1, a = 2)
+            c = :SConfigOptionPrivate => (_a = 1, a = 2, soil__SConfigOptionPrivate__a = 3)
             s = instance(SConfigOptionPrivate, config=c)
             @test s.b' == 2
             @test s.c' == 6
+            k = :soil__SConfigOptionPrivate__a
+            @test Cropbox.uncanonicalname(k) === k
+            @test s[k]' == 3
             @test instance(SConfigOptionPrivate; config = (c, "Main.SConfigOptionPrivate._a" => 2)).b' == 4
         end
     end
