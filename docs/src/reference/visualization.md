@@ -1334,9 +1334,9 @@ environment **that runs JupyterLab**, then restart Jupyter:
 python -m pip install jupyterlab_widgets
 ```
 
-If the frontend has no widget renderer, it can display the Bonito HTML version
-instead. If that already works, there is nothing to install. This alternative
-uses `jupyter-server-proxy` in the Jupyter server environment. To check it, run
+If the kernel or frontend lacks widget support, use the Bonito HTML fallback.
+If it already works, there is nothing to install. It uses `jupyter-server-proxy`
+in the Jupyter server environment. To check it, run
 `jupyter server extension list`; if it is missing, run
 `python -m pip install jupyter-server-proxy` there and restart the server.
 The Cropbox Docker image includes both alternatives. Neither can recompute a

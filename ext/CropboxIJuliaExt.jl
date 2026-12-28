@@ -6,6 +6,13 @@ using Cropbox: Bonito
 const WIDGET = "application/vnd.jupyter.widget-view+json"
 const CELLS = WeakKeyDict{Bonito.Session,NTuple{3,String}}()
 
+# older IJulia releases have the kernel but not the accessor (JuliaLang/IJulia.jl#1232)
+currentkernel() = if isdefined(IJulia, :get_kernel_or_error)
+    IJulia.get_kernel_or_error()
+elseif isdefined(IJulia, :_default_kernel)
+    IJulia._default_kernel
+end
+
 function trackcell!(scope, kernel)
     msg = kernel.execute_msg
     cell = get(msg.metadata, "cellId", nothing)
@@ -35,7 +42,7 @@ function model!(comms, name, state; mod = "controls", version = "2.0.0", changed
         data = msg.content["data"]
         if data["method"] == "request_state"
             # on reload the manager matches the reply to this Comm request, not the last executed cell
-            kernel = IJulia.get_kernel_or_error()
+            kernel = currentkernel()
             reply = IJulia.CommManager.msg_comm(comm, msg, "comm_msg", update_message(state))
             IJulia.send_ipython(kernel.publish[], kernel, reply)
         elseif data["method"] == "update"
@@ -126,9 +133,8 @@ function nativeview(scope, inputs, output, kernel)
 end
 
 function IJulia.display_dict(widget::Cropbox.ManipulateApp)
-    # older kernels keep their existing HTML renderer
-    isdefined(IJulia, :get_kernel_or_error) || return invoke(IJulia.display_dict, Tuple{Any}, widget)
-    kernel = IJulia.get_kernel_or_error()
+    kernel = currentkernel()
+    isnothing(kernel) && return invoke(IJulia.display_dict, Tuple{Any}, widget)
     scope = Bonito.Session(Bonito.NoConnection(); asset_server = Bonito.NoServer())
     trackcell!(scope, kernel)
     Cropbox.MANIPULATE_SESSIONS[scope] = nothing

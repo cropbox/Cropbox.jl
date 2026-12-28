@@ -47,3 +47,4 @@ try:
 finally:
     client.stop_channels()
     kernel.shutdown_kernel(now=True)
+    del client
