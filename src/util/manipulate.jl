@@ -19,8 +19,8 @@ const MANIPULATE_STYLE = Styles(
 # and cross-kernel isolation; retest two notebooks in one JupyterLab page first.
 # https://github.com/SimonDanisch/Bonito.jl/issues/123
 # https://github.com/SimonDanisch/Bonito.jl/pull/423
-struct ManipulateApp
-    app::Bonito.App
+struct ManipulateApp{F}
+    setup::F
 end
 
 const MANIPULATE_SESSIONS = WeakKeyDict{Bonito.Session,Nothing}()
@@ -59,19 +59,25 @@ end
 notebookcontrols(session, controls) = begin
     hint = DOM.small("Waiting for Julia. If this persists, check that the kernel is running. In the Jupyter server environment, run ",
         DOM.code("jupyter server extension list"), " and check that jupyter_server_proxy is enabled. ",
-        "If it is not installed, run ", DOM.code("python -m pip install jupyter-server-proxy"), " there, restart the Jupyter server and rerun this cell.";
+        "If it is not installed, run ", DOM.code("python -m pip install jupyter-server-proxy"), " there. ",
+        "Alternatively, enable the standard JupyterLab widget manager (jupyterlab_widgets). Restart Jupyter and rerun this cell.";
         role = "status", hidden = session.on_open)
     DOM.div(hint, DOM.fieldset(controls; disabled = map(!, session, session.on_open), style = "border:0;margin:0;padding:0;min-width:0"))
 end
 
 Base.show(io::IO, ::ManipulateApp) = print(io, "Cropbox interactive output")
 Base.showable(::MIME"text/html", ::ManipulateApp) = true
-Base.show(io::IO, mime::MIME"text/html", widget::ManipulateApp) = begin
+bonitoapp(f) = Bonito.App(f; title = "Cropbox")
+Base.show(io::IO, ::MIME"text/html", widget::ManipulateApp) = begin
+    notebookframe(io, bonitoapp(s -> manipulatedom(s, widget.setup(s)..., true)))
+    nothing
+end
+notebookframe(io, app, connection = notebookconnection()) = begin
     # Bonito shares DOM ids and a JS connection across outputs; isolate notebook kernels.
-    session = Bonito.Session(notebookconnection(); asset_server = Bonito.NoServer(), title = widget.app.title)
+    session = Bonito.Session(connection; asset_server = Bonito.NoServer(), title = app.title)
     session.io_context[] = Bonito.get_io_context(io)
     MANIPULATE_SESSIONS[session] = nothing
-    html = sprint(x -> Bonito.page_html(x, session, widget.app))
+    html = sprint(x -> Bonito.page_html(x, session, app))
     Bonito.mark_displayed!(session)
     onload = """
         const body = this.contentDocument.body;
@@ -79,9 +85,35 @@ Base.show(io::IO, mime::MIME"text/html", widget::ManipulateApp) = begin
         new this.contentWindow.ResizeObserver(resize).observe(body);
         resize();
         """
-    show(io, mime, DOM.iframe(;
+    show(io, MIME"text/html"(), DOM.iframe(;
         srcdoc = html, title = "Cropbox interactive output", style = "border:0;width:100%;height:100px", onload))
-    nothing
+    session
+end
+
+manipulatedom(session, inputs, output, notebook) = begin
+    L = []
+    previous = Symbol(0)
+    for (s, k, u, w) in inputs
+        s != previous && s != Symbol(0) && push!(L, DOM.div(string(s); style = "color:#6b5787;margin-top:0.5em"))
+        previous = s
+        n = if w isa Bonito.Slider
+            labels = [repr(v; context = :compact => true) for v in w.values[]]
+            width = max(3, maximum(length, labels))
+            readout = DOM.output(labels[w.index[]]; style = "width:$(width)ch;flex-shrink:0;text-align:right;color:#47839c")
+            Bonito.onjs(session, w.index, js"index => $(readout).textContent = $(labels)[index - 1]")
+            w.attributes[:oninput] = js"event => $(readout).textContent = $(labels)[event.target.valueAsNumber - 1]"
+            DOM.div(w, readout; style = "display:flex;align-items:center;gap:0.75em;min-width:0")
+        else
+            w
+        end
+        push!(L, DOM.label(DOM.span(label(k, u)), n))
+    end
+    controls = DOM.div(L...; style = MANIPULATE_STYLE)
+    notebook && !isempty(inputs) && (controls = notebookcontrols(session, controls))
+    dom = DOM.div(controls, output)
+    # Iframes do not inherit the notebook's page styles.
+    notebook && pushfirst!(Bonito.children(dom), DOM.style("body {margin:0;font:14px system-ui;color:#333;} img {max-width:100%;height:auto;}"))
+    dom
 end
 
 manipulatewidget(session, V, v, u) = begin
@@ -112,9 +144,9 @@ end
 """
     manipulate(f::Function; parameters, config=())
 
-Create an interactive output updated by callback `f`, displayed as a Bonito app.
-JupyterLab and Notebook require `jupyter-server-proxy` and a running Julia kernel.
-Notebook outputs are isolated so widgets in different notebooks do not share connections.
+Create an interactive output updated by callback `f`. In JupyterLab a widget
+manager can use the running Julia kernel directly. The Bonito HTML alternative
+uses `jupyter-server-proxy` in the Jupyter server environment.
 
 # Arguments
 - `f::Function`: callback returning a plot or another displayable value; interactively updated configuration `c` is provided.
@@ -127,27 +159,14 @@ manipulate(f::Function; parameters, config = ()) = begin
     K = parameterkeys(P)
     U = parameterunits(P)
     notebook = isdefined(Main, :IJulia) && Main.IJulia.inited
-    app = Bonito.App(; title = "Cropbox") do session
+    setup = function (session)
         O = Bonito.Observable[]
-        L = []
-        for (s, Q) in P
-            s == Symbol(0) || push!(L, DOM.div(string(s); style = "color:#6b5787;margin-top:0.5em"))
-            for (k, V) in Q
-                u = fieldunit(s, k)
-                w, o = manipulatewidget(session, V, option(C, s, k), u)
-                n = if w isa Bonito.Slider
-                    labels = [repr(v; context = :compact => true) for v in w.values[]]
-                    width = max(3, maximum(length, labels))
-                    readout = DOM.output(labels[w.index[]]; style = "width:$(width)ch;flex-shrink:0;text-align:right;color:#47839c")
-                    Bonito.onjs(session, w.index, js"index => $(readout).textContent = $(labels)[index - 1]")
-                    w.attributes[:oninput] = js"event => $(readout).textContent = $(labels)[event.target.valueAsNumber - 1]"
-                    DOM.div(w, readout; style = "display:flex;align-items:center;gap:0.75em;min-width:0")
-                else
-                    w
-                end
-                push!(O, o)
-                push!(L, DOM.label(DOM.span(label(k, u)), n))
-            end
+        inputs = []
+        for (s, Q) in P, (k, V) in Q
+            u = fieldunit(s, k)
+            w, o = manipulatewidget(session, V, option(C, s, k), u)
+            push!(O, o)
+            push!(inputs, (s, k, u, w))
         end
         output = if isempty(O)
             f(C)
@@ -157,14 +176,9 @@ manipulate(f::Function; parameters, config = ()) = begin
                 f(configure(C, X, codify(X, :__manipulate__)))
             end
         end
-        controls = DOM.div(L...; style = MANIPULATE_STYLE)
-        notebook && !isempty(O) && (controls = notebookcontrols(session, controls))
-        dom = DOM.div(controls, output)
-        # Iframes do not inherit the notebook's page styles.
-        notebook && pushfirst!(Bonito.children(dom), DOM.style("body {margin:0;font:14px system-ui;color:#333;} img {max-width:100%;height:auto;}"))
-        dom
+        inputs, output
     end
-    notebook ? ManipulateApp(app) : app
+    notebook ? ManipulateApp(setup) : bonitoapp(s -> manipulatedom(s, setup(s)..., false))
 end
 
 """
@@ -188,7 +202,7 @@ end; parameters, config)
 
 Reset notebook widget connections if controls stop responding after a refresh.
 Then re-run the `manipulate(...)` output cells; their selections return to the
-initial configuration. This resets all Bonito widget sessions in the current
+initial configuration. This resets Cropbox widget sessions in the current
 Julia kernel, while preserving other Julia variables and server settings.
 
 Use only for recovery, not during normal initialization or inside `manipulate`.
