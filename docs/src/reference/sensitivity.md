@@ -33,13 +33,13 @@ effects are 2, 4, and 6: over two hours, the full specified ranges of `a`, `b`,
 and `c` change the accumulated output by those amounts.
 
 ```@example sensitivity
-visualize(result.table, :means_star, :parameter;
-    backend = :Makie,
-    xlab = "Mean absolute effect", ylab = "Parameter",
-    xlim = (0, 7), ycat = unique(result.table.parameter),
-    legend = false,
+visualize(result.table, :means, :means_star;
+    group = :parameter, xlab = "Mean effect", ylab = "Mean absolute effect",
 )
 ```
+
+Each point is a parameter. Here its signed and absolute mean effects agree
+because increasing any of the three parameters increases the output.
 
 The default form reads the **final model state**, even if the last saved
 snapshot is earlier. `stop` must be explicit: use `stop = 0` for an initialized
@@ -84,11 +84,8 @@ variance.table
 ```
 
 ```@example sensitivity
-visualize(variance.table, :S1, :parameter;
-    backend = :Makie,
-    xlab = "First-order sensitivity index", ylab = "Parameter",
-    xlim = (0, 1), ycat = unique(variance.table.parameter),
-    legend = false,
+visualize(variance.table, :S1, :ST;
+    group = :parameter, xlab = "First-order index", ylab = "Total-order index",
 )
 ```
 
@@ -167,16 +164,13 @@ growth.table
 ```
 
 ```@example sensitivity
-visualize(growth.table, :means_star, :parameter;
-    backend = :Makie,
-    xlab = "Mean absolute effect", ylab = "Parameter",
-    xlim = (0, 100), ycat = growth.table.parameter[sortperm(growth.table.means_star)],
-    legend = false,
+visualize(growth.table, :means_star, :variances;
+    group = :parameter, xlab = "Mean absolute effect", ylab = "Variance of effects",
 )
 ```
 
-The effects retain the output unit, grams, even though the parameters have
-different units. They compare changes over the **whole specified input range**,
+The horizontal axis measures effect size in grams; the vertical axis shows
+how much those effects vary (g²). The effects compare changes over the **whole specified input range**,
 not equal physical increments. Their magnitudes and ranking depend on those
 bounds, the 30-day horizon, and the chosen summary. This small example
 demonstrates the workflow, not biological validation or sampling convergence.

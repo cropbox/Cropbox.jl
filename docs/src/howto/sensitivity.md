@@ -46,18 +46,18 @@ result = analyze(LogisticGrowth;
     gsa = (; rng = Xoshiro(42)),
 )
 
-visualize(result.table, :means_star, :parameter;
+visualize(result.table, :means_star, :variances;
+    group = :parameter,
     xlab = "Mean absolute effect",
-    ylab = "Parameter",
-    ycat = result.table.parameter,
-    legend = false,
+    ylab = "Variance of effects",
 )
 ```
 
 `analyze` samples parameter combinations and runs the model. This form reads
-the final `W`; `means_star` summarizes the magnitude of Morris effects across
-the chosen ranges. The effect has the output unit, grams. It is not a response
-to the same physical increment of each parameter.
+the final `W`. Each point is a parameter. Farther right means a larger mean
+absolute effect on biomass (g); higher means the effects vary more across
+the sampled combinations (g²). These effects span the chosen ranges, not the
+same physical increment of each parameter.
 
 Read `result.table` to inspect the numerical results. This small screening
 example is not a demonstration of sampling convergence or biological validity.

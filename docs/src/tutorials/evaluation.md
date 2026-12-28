@@ -238,18 +238,10 @@ between model updates.
 
 ```@example evaluation
 p = visualize(residuals, :time, :residual;
-    backend = :Makie,
     kind = :scatterline,
-    xlab = "Time",
     ylab = "Predicted - observed mass",
-    title = "Validation residuals",
-    legend = false,
 )
-visualize!(p, [4, 6]u"d", [0, 0]u"g";
-    kind = :line,
-    color = :lightgray,
-    legend = false,
-)
+visualize!(p, 0u"g"; kind = :hline, name = "Zero residual")
 ```
 
 Also examine residuals against temperature, development stage, and fitted

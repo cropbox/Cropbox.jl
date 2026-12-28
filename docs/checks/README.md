@@ -43,3 +43,9 @@ julia --project=docs docs/checks/examples.jl
 
 Keep these results separate from the PR's documentation CI status. The local
 checks do not replace a full build against the current base branch.
+
+When reviewing a plot, start with the data and the plot kind. Let Cropbox
+choose the palette and backend. Keep labels that explain the quantity or
+basis, and add a line style only when it encodes a distinction the reader needs
+(for example, a simulated trajectory versus its threshold). Select a backend
+explicitly when backend behavior or terminal image export is the example.
