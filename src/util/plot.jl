@@ -53,16 +53,22 @@ extractunit(df::AbstractDataFrame, n) = extractunit(extractcolumn(df, n))
 extractunit(a) = unittype(a)
 extractarray(df::AbstractDataFrame, n) = collect(convertcolumn(extractcolumn(df, n)))
 
-findlim(array::Vector{<:Union{Number,Missing}}) = begin
+findlim(array::Vector{<:Union{Number,Missing}}; compact = false) = begin
     a = skipmissing(array)
     isempty(a) && return (-1, 1)
     a = Iterators.filter(isfinite, a)
     isempty(a) && throw(ArgumentError("cannot infer plot limits without finite values; specify explicit limits"))
-    l, u = floor(minimum(a)), ceil(maximum(a))
+    l, u = extrema(a)
+    if compact && l < u
+        # Round by the span, so e.g. 2001–2003 does not expand to 2000–2100.
+        digits = 1 - floor(Int, log10(u - l))
+        return round(l, RoundDown; digits), round(u, RoundUp; digits)
+    end
+    l, u = floor(l), ceil(u)
     #HACK: avoid empty range
     l == u ? (l-1, l+1) : (l, u)
 end
-findlim(array) = begin
+findlim(array; compact = false) = begin
     l, u = extrema(skipmissing(array))
     l == u && l isa Union{Dates.Date,Dates.DateTime} ? (l - Dates.Day(1), u + Dates.Day(1)) : (l, u)
 end
@@ -88,24 +94,21 @@ stepcategories(Ys, cats = nothing) = begin
     end
 end
 
-groupplotlimits(p, data, x, ys;
-    backend = nothing, xunit = nothing, yunit = nothing, xlim = nothing, ylim = nothing,
+grouplimits(data, x, ys; panels,
+    xunit = nothing, yunit = nothing, xlim = nothing, ylim = nothing,
     kind = nothing, ycat = nothing, kw...
 ) = begin
-    # the terminal canvas needs the complete range before drawing.
-    (!isnothing(p) || plotbackend(p, backend) != :UnicodePlots) && return (;)
-    df = data isa AbstractDataFrame ? data : reduce(vcat, data)
+    df = data isa DataFrames.GroupedDataFrame ? parent(data) : reduce(vcat, data)
     X, Ys = extractarray(df, x), [extractarray(df, y) for y in ys]
     isnothing(xunit) && (xunit = extractunit(X))
-    isnothing(yunit) && (yunit = promoteunit(extractunit.(Ys)...))
+    units = filter(!isnothing, extractunit.(Ys))
+    panels && !allequal(Unitful.dimension.(units)) && throw(ArgumentError("panel outputs must have compatible units"))
+    isnothing(yunit) && (yunit = panels && !isempty(units) ? first(units) : promoteunit(units...))
     Ys = deunitfy.(Ys, yunit)
-    isnothing(xlim) && (xlim = findlim(deunitfy(X, xunit)))
-    isnothing(ylim) && (ylim = findlim(vcat(Ys...)))
-    if kind == :step
-        isnothing(ycat) && (ycat = stepcategories(Ys))
-        return (; xlim, ylim, ycat)
-    end
-    (; xlim, ylim)
+    isnothing(xlim) && (xlim = findlim(deunitfy(X, xunit); compact = panels))
+    isnothing(ylim) && (ylim = findlim(vcat(Ys...); compact = panels))
+    kind == :step && isnothing(ycat) && (ycat = stepcategories(Ys))
+    (; xlim, ylim, xunit, yunit, ycat)
 end
 
 label(l, u) = begin
@@ -113,19 +116,58 @@ label(l, u) = begin
     hasunit(u) ? "$l ($u)" : "$l"
 end
 
-preparegroups(df, ys; group, names = nothing, legend = nothing) = begin
+groupnames(labels, ys, panels = false) = panels || length(ys) == 1 ? labels : ["$l: $y" for l in labels for y in ys]
+
+preparegroups(df, ys; group, names = nothing, legend = nothing, panels = false) = begin
     groups = DataFrames.groupby(df, group; sort = false)
     isempty(groups) && throw(ArgumentError("no groups to visualize"))
-    n = length(ys)
     labels = [join((v isa AbstractString ? v : repr(deunitfy(v), context = :compact => true) for v in Tuple(k)), ", ") for k in keys(groups)]
-    isnothing(names) && (names = [n == 1 ? l : "$l: $y" for l in labels for y in ys])
+    isnothing(names) && (names = groupnames(labels, ys, panels))
     isnothing(legend) && (legend = join([label(k, extractunit(df, k)) for k in DataFrames.groupcols(groups)], ", "))
     groups, names, legend
 end
 
-checklengths(n; kw...) = begin
+panelcols(n) = n <= 3 ? n : ceil(Int, sqrt(n))
+
+plotgroups!(p, data, x, ys; names, colors, legend, panels, backend = nothing, kw...) = begin
+    b = plotbackend(p, backend)
+    panels && !isnothing(p) && throw(ArgumentError("cannot create panels when appending to a plot"))
+    n = panels ? 1 : length(ys)
+    count = length(data) * n
+    names isa Symbol && (names = fill(names, count))
+    checklengths(count, panels ? "group" : "series"; names, colors)
+    isnothing(colors) && (colors = fill(nothing, count))
+    # Fixed terminal canvases and linked panels need the range of every group up front.
+    limits = if panels || (isnothing(p) && b == :UnicodePlots)
+        data isa DataFrames.GroupedDataFrame || (data = collect(data))
+        grouplimits(data, x, ys; panels, kw...)
+    else
+        (;)
+    end
+    if panels
+        style = get(kw, :linestyle, :solid)
+        style isa AbstractVector && checklengths(count, "group"; linestyle = style)
+        return panelgrid(Val(b), ys, get(kw, :title, nothing)) do j, slot
+            foldl(enumerate(data); init = nothing) do q, (i, d)
+                plot!(q, d, x, ys[j]; kw..., limits..., backend = b, legend, name = names[i], color = colors[i],
+                    title = string(ys[j]), linestyle = style isa AbstractVector ? style[i] : style, _panel = slot)
+            end
+        end
+    end
+    for (i, d) in enumerate(data)
+        ii = (i - 1) * n + 1:i * n
+        if n == 1
+            p = plot!(p, d, x, only(ys); name = names[i], color = colors[i], legend, backend = b, kw..., limits...)
+        else
+            p = plot!(p, d, x, ys; names = names[ii], colors = colors[ii], legend, backend = b, kw..., limits...)
+        end
+    end
+    p
+end
+
+checklengths(n, item = "series"; kw...) = begin
     for (k, v) in kw
-        isnothing(v) || length(v) == n || throw(ArgumentError("$k must contain $n entries (one per series)"))
+        isnothing(v) || length(v) == n || throw(ArgumentError("$k must contain $n entries (one per $item)"))
     end
 end
 
@@ -144,6 +186,7 @@ end
 detectbackend(::Nothing) = detectbackend()
 
 plotbackend(p, backend) = begin
+    isnothing(getplotopt(p, :panels)) || throw(ArgumentError("cannot append to a panel grid; use panels = false to build an overlay"))
     backend == :Gadfly && throw(ArgumentError("Gadfly is no longer supported; use backend = :Makie"))
     b = detectbackend(p)
     !isnothing(p) && !isnothing(backend) && backend != b &&
@@ -174,22 +217,14 @@ See also: [`plot`](@ref)
 """
 plot!(p::Union{Plot,Nothing}, df::AbstractDataFrame, x, y; name=nothing, color=nothing, kw...) = plot!(p, df, x, [y]; names=isnothing(name) ? nothing : [name], colors=isnothing(color) ? nothing : [color], kw...)
 plot!(p::Union{Plot,Nothing}, df::AbstractDataFrame, x, ys::Vector;
-    group = nothing, xlab = nothing, ylab = nothing, legend = nothing, names = nothing, colors = nothing, kw...
+    group = nothing, xlab = nothing, ylab = nothing, legend = nothing, names = nothing, colors = nothing, panels = false, kw...
 ) = begin
     if !isnothing(group)
-        groups, names, legend = preparegroups(df, ys; group, names, legend)
-        n = length(ys)
-        count = length(groups) * n
-        names isa Symbol && (names = fill(names, count))
-        checklengths(count; names, colors)
-        isnothing(colors) && (colors = fill(nothing, count))
-        limits = groupplotlimits(p, df, x, ys; kw...)
-        for (i, d) in enumerate(groups)
-            ii = (i - 1) * n + 1:i * n
-            p = plot!(p, d, x, ys; xlab, ylab, legend, names = names[ii], colors = colors[ii], kw..., limits...)
-        end
-        return p
+        panels = panels && length(ys) > 1
+        groups, names, legend = preparegroups(df, ys; group, names, legend, panels)
+        return plotgroups!(p, groups, x, ys; xlab, ylab, names, colors, legend, panels, kw...)
     end
+    panels && throw(ArgumentError("panels require grouped outputs; specify group"))
     arr(n) = extractarray(df, n)
     X = arr(x)
     Ys = arr.(ys)
@@ -255,7 +290,7 @@ plot!(p::Union{Plot,Nothing}, X::Vector, Ys::Vector{<:Vector};
     ycat=nothing,
     xunit=nothing, yunit=nothing,
     aspect=nothing,
-    backend=nothing,
+    backend=nothing, _panel = nothing,
 ) = begin
     n = length(Ys)
     checklengths(n; names, colors)
@@ -295,7 +330,7 @@ plot!(p::Union{Plot,Nothing}, X::Vector, Ys::Vector{<:Vector};
     colors = isnothing(colors) ? repeat([nothing], n) : colors
     title = isnothing(title) ? "" : string(title)
 
-    plot2!(Val(backend), p, X, Ys; kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect)
+    plot2!(Val(backend), p, X, Ys; kind, linestyle, title, xlab, ylab, legend, legendpos, names, colors, xlim, ylim, ycat, xunit, yunit, aspect, _panel)
 end
 
 plot(df::AbstractDataFrame, x, y, z;
