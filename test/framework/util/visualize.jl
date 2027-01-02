@@ -285,8 +285,10 @@ end
             @test plotbounds(a) == plotbounds(b)
             @test last(plotbounds(a))[2] >= maximum(df.y)
             @test_throws ArgumentError visualize!(grid, [0, 1], [1, 2])
-            s = visualize(VisualizeGrowth, :time, [:a, :x]; xstep = group, group = :a, stop = 20, backend)
-            @test s.opt[:panels][2].opt[:Ys] == p.opt[:Ys]
+            byrate(y, col) = visualize(VisualizeGrowth, :time, y; xstep = group, group = col, stop = 20, backend)
+            @test byrate(:x, :a).opt[:Ys] == p.opt[:Ys]
+            @test byrate([:a, :x], :a).opt[:panels][2].opt[:Ys] == p.opt[:Ys]
+            @test [q.opt[:Ys] for q in byrate([:x, :y], [:a]).opt[:panels]] == [a.opt[:Ys], b.opt[:Ys]]
             s = visualize(df, :time, [:x, :y]; group = :a, panels = true, xlim = (2, 12), ylim = (0, 30), backend)
             @test all(q -> plotbounds(q) == ((2, 12), (0, 30)), s.opt[:panels])
             mass = DataFrame(t = [2001, 2003], run = ["A", "A"], g = [0.01, 0.02]u"g", mg = [10, 20]u"mg", h = [0, 1]u"hr")

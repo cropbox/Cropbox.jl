@@ -142,13 +142,14 @@ visualize!(p, S::Type{<:System}, x, y;
 ) = begin
     ys = y isa Vector ? y : [y]
     m = length(ys)
-    s(c) = simulate(S; base, target = [x, ys], configs = @config(c + !xstep), stop, snap, verbose = false)
-    # Column selectors on vector outputs group the simulated rows.
-    cols = y isa Vector && !isconfiggroup(group) ? group : nothing
+    cols = isconfiggroup(group) ? nothing : group
+    # collect named grouping variables without adding them to the plotted outputs
+    target = cols isa Union{Symbol,String,Vector{Symbol},Vector{String}} ? [x, ys, cols] : [x, ys]
+    s(c) = simulate(S; base, target, configs = @config(c + !xstep), stop, snap, verbose = false)
     G = isnothing(cols) ? configure(group) : ()
     grouped = !isnothing(cols) || !isempty(G)
     panels = m > 1 && something(panels, grouped && isnothing(p))
-    if y isa Vector && isempty(G)
+    if !isnothing(cols) || (y isa Vector && isempty(G))
         return plot!(p, s(config), x, ys; group = cols, ylab, legend, names, colors, panels, plotopts...)
     end
     C = @config config + !G

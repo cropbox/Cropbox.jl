@@ -233,8 +233,10 @@ DataFrame views are also supported; the input table is not modified.
 If `simulate` uses an explicit `target`, include the grouping columns in that
 selection, for example `target = [:rate, :mass]` before using `group = :rate`.
 
-The keyword is the same for model and table inputs: `group` on a system expands
-configurations and simulates them, while `group` on a table selects columns.
+On a system, `group = Growth => :rate => [1, 2, 3]` runs one simulation per
+rate. If `xstep` already varies the rate, use `group = :rate` to split the
+resulting rows as above. Cropbox collects the named grouping variables
+automatically; they need not be plotted.
 
 ## Visualize a simulation
 
